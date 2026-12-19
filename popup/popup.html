@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaspi Plus — Настройки</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="brand__icon" src="../icons/icon48.png" alt="Kaspi Plus">
+        <div class="brand__text">
+          <h1 class="brand__title">Kaspi Plus</h1>
+          <span class="brand__subtitle">Фото отзывов • Темы • Инструменты</span>
+        </div>
+      </div>
+      <div class="header__right">
+        <button type="button" id="openFullTabBtn" class="icon-pill-btn" title="Открыть студию тем в отдельной вкладке (удобно для загрузки обоев)">↗</button>
+        <span class="version">v2.2</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tabs__btn is-active" data-tab="features" role="tab" aria-selected="true">⚙️ Функции</button>
+      <button type="button" class="tabs__btn" data-tab="appearance" role="tab" aria-selected="false">🎨 Тема и фон</button>
+    </nav>
+
+    <!-- TAB 1: Features & Mode -->
+    <div class="tab-panel" data-panel="features">
+      <section class="section">
+        <div class="section__label">Режим темы</div>
+        <div class="segmented" role="radiogroup" aria-label="Режим темы">
+          <button type="button" class="segmented__btn" data-theme="light">☀️ Светлая</button>
+          <button type="button" class="segmented__btn" data-theme="dark">🌙 Тёмная</button>
+          <button type="button" class="segmented__btn" data-theme="auto">🌗 Авто</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section__label">Функции расширения</div>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Кнопка темы в шапке сайта</span>
+            <span class="toggle-row__desc">Быстрое переключение 🌙/☀️ на Kaspi.kz</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="showHeaderThemeBtn">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Фото, магазин и вкладки отзывов</span>
+            <span class="toggle-row__desc">Снимки, Lightbox, «С фото» и «Отрицательные»</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="reviewPhotos">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Аналитика и поиск по отзывам</span>
+            <span class="toggle-row__desc">Гистограмма, рейтинг магазинов, поиск, лента фото</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="reviewAnalytics">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Сравнение цен продавцов</span>
+            <span class="toggle-row__desc">«Лучшая цена» и переплата (+₸ / +%) в таблице</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="sellerPriceDiff">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Инструменты товара и история цен</span>
+            <span class="toggle-row__desc">Копирование кода/ссылки, прыжок к фото, трекер цены</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="productTools">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Удобства в каталоге</span>
+            <span class="toggle-row__desc">Кнопка «Отзывы с фото» на карточках и «Наверх»</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="catalogTools">
+        </label>
+      </section>
+
+      <footer class="footer">
+        <div class="history-info">
+          <span id="priceHistoryCount">В локальной истории цен: 0</span>
+          <button type="button" id="clearHistoryBtn" class="link-btn" hidden>Очистить</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- TAB 2: Appearance / Custom Theme Studio -->
+    <div class="tab-panel" data-panel="appearance" hidden>
+      <section class="section">
+        <div class="section__head">
+          <span class="section__label">Готовые темы</span>
+          <button type="button" id="resetThemeBtn" class="link-btn link-btn--muted">↺ Сбросить</button>
+        </div>
+        <div class="presets-grid">
+          <button type="button" class="preset-card" data-preset="midnight">
+            <span class="preset-card__swatch swatch--midnight"></span>
+            <span class="preset-card__name">Графит</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="aurora">
+            <span class="preset-card__swatch swatch--aurora"></span>
+            <span class="preset-card__name">Аврора</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="sunset">
+            <span class="preset-card__swatch swatch--sunset"></span>
+            <span class="preset-card__name">Закат</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="emerald">
+            <span class="preset-card__swatch swatch--emerald"></span>
+            <span class="preset-card__name">Изумруд</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="cyber">
+            <span class="preset-card__swatch swatch--cyber"></span>
+            <span class="preset-card__name">Киберпанк</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="ocean">
+            <span class="preset-card__swatch swatch--ocean"></span>
+            <span class="preset-card__name">Океан</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section__label">Свои цвета</div>
+        <div class="color-row">
+          <label class="color-field">
+            <span>Фон</span>
+            <input type="color" id="baseColorInput" value="#0f1217">
+          </label>
+          <label class="color-field">
+            <span>Акцент</span>
+            <input type="color" id="accentColorInput" value="#3fa9f5">
+          </label>
+          <div class="accent-dots" aria-label="Быстрый выбор акцента">
+            <button type="button" class="accent-dot" data-accent="#3fa9f5" style="background:#3fa9f5" title="Синий"></button>
+            <button type="button" class="accent-dot" data-accent="#f14635" style="background:#f14635" title="Kaspi красный"></button>
+            <button type="button" class="accent-dot" data-accent="#a855f7" style="background:#a855f7" title="Фиолетовый"></button>
+            <button type="button" class="accent-dot" data-accent="#10b981" style="background:#10b981" title="Изумрудный"></button>
+            <button type="button" class="accent-dot" data-accent="#f59e0b" style="background:#f59e0b" title="Янтарный"></button>
+            <button type="button" class="accent-dot" data-accent="#ec4899" style="background:#ec4899" title="Розовый"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section__label">Стиль фона</div>
+        <div class="segmented" role="radiogroup" aria-label="Тип фона">
+          <button type="button" class="segmented__btn" data-bgstyle="solid">Однотонный</button>
+          <button type="button" class="segmented__btn" data-bgstyle="mesh">Абстракция</button>
+          <button type="button" class="segmented__btn" data-bgstyle="image">Своё фото</button>
+        </div>
+
+        <!-- Abstract Pattern Controls -->
+        <div id="meshControls" class="sub-box" hidden>
+          <div class="sub-row">
+            <div class="pattern-pills">
+              <button type="button" class="pill-btn" data-pattern="orbs">Сферы</button>
+              <button type="button" class="pill-btn" data-pattern="waves">Волны</button>
+              <button type="button" class="pill-btn" data-pattern="crystals">Кристаллы</button>
+            </div>
+            <button type="button" id="randomMeshBtn" class="pill-btn pill-btn--rand" title="Подобрать случайную абстракцию">🎲 Микс</button>
+          </div>
+          <div class="grad-colors">
+            <label class="color-field color-field--mini">
+              <span>Цвет 1</span>
+              <input type="color" id="gradColor1" value="#2563eb">
+            </label>
+            <label class="color-field color-field--mini">
+              <span>Цвет 2</span>
+              <input type="color" id="gradColor2" value="#7c3aed">
+            </label>
+            <label class="color-field color-field--mini">
+              <span>Цвет 3</span>
+              <input type="color" id="gradColor3" value="#06b6d4">
+            </label>
+          </div>
+        </div>
+
+        <!-- Custom Image Upload Controls -->
+        <div id="imageControls" class="sub-box" hidden>
+          <input type="file" id="bgFileInput" accept="image/*" hidden>
+          <div id="uploadDropzone" class="upload-row">
+            <button type="button" id="uploadBgBtn" class="upload-btn">📁 Загрузить или перетащить фон</button>
+            <button type="button" id="removeBgBtn" class="link-btn" hidden>Удалить</button>
+          </div>
+          <div id="uploadHint" class="upload-hint" hidden>Выбор файла откроется в отдельной вкладке, чтобы Chrome не закрыл меню.</div>
+          <div id="bgPreviewWrap" class="bg-preview" hidden>
+            <img id="bgPreviewImg" alt="Превью фона">
+            <span id="bgPreviewMeta" class="bg-preview__meta"></span>
+          </div>
+        </div>
+
+        <!-- Glass, Dim & Blur Sliders (shown for mesh & image) -->
+        <div id="bgEffectSliders" class="sliders" hidden>
+          <label class="slider-row">
+            <div class="slider-row__head">
+              <span>Плотность карточек (стекло)</span>
+              <span id="cardOpacityVal">88%</span>
+            </div>
+            <input type="range" id="cardOpacityRange" min="68" max="100" step="1" value="88">
+          </label>
+          <label class="slider-row">
+            <div class="slider-row__head">
+              <span>Затемнение фона</span>
+              <span id="bgDimVal">40%</span>
+            </div>
+            <input type="range" id="bgDimRange" min="0" max="85" step="1" value="40">
+          </label>
+          <label class="slider-row">
+            <div class="slider-row__head">
+              <span>Размытие фона (Blur)</span>
+              <span id="bgBlurVal">0 px</span>
+            </div>
+            <input type="range" id="bgBlurRange" min="0" max="24" step="1" value="0">
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <div id="statusToast" class="status-toast" aria-live="polite"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
