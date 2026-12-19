@@ -1,0 +1,942 @@
+/* ==========================================================================
+   Kaspi Plus — Customizable Site-Wide Dark Theme + Abstract / Photo Wallpapers
+   Uses html[data-krp-dark="1"] so Kaspi's inline `documentElement.className = "js"`
+   can NEVER strip dark mode on catalog/search/product pages.
+   ========================================================================== */
+
+/* --- Dark Mode Dynamic Palette & Kaspi :root Variable Overrides --- */
+html[data-krp-dark="1"] {
+  color-scheme: dark;
+
+  /* Default fallback values (dynamically overridden inline by theme-init.js) */
+  --krp-base-bg: #0f1217;
+  --krp-base-rgb: 15, 18, 23;
+  --krp-header-bg: #151920;
+  --krp-surface-bg: #171b22;
+  --krp-surface-solid: #171b22;
+  --krp-surface-2: #202630;
+  --krp-surface-3: #2a3240;
+  --krp-border: #2b323e;
+  --krp-border-strong: #3c4657;
+  --krp-accent: #3fa9f5;
+  --krp-accent-hover: #70c3ff;
+  --krp-accent-soft: rgba(63, 169, 245, 0.16);
+  --krp-accent-border: rgba(63, 169, 245, 0.36);
+  --krp-card-blur: 0px;
+  --krp-wallpaper: none;
+  --krp-wallpaper-blur: 0px;
+  --krp-wallpaper-dim: 0;
+
+  /* Kaspi.kz native CSS custom properties (app.css & item-page.css) */
+  --c-white: var(--krp-surface-solid);
+  --c-black: #e8edf4;
+  --c-grey-bg: var(--krp-base-bg);
+  --c-back-base: var(--krp-base-bg);
+  --c-element-fill-light: var(--krp-surface-2);
+  --c-element-fill-dark: var(--krp-surface-3);
+  --c-grey-229: var(--krp-border);
+  --c-grey-220: var(--krp-border);
+  --c-grey-204: var(--krp-border-strong);
+  --c-grey-gainsboro: var(--krp-border-strong);
+  --c-grey-153: #9aa6b8;
+  --c-grey-text-light: #8d99ab;
+  --c-skeleton: var(--krp-surface-2);
+  --c-brand-kaspi: #f14635;
+  --c-red-dark: #ff5b4b;
+  --c-red-error: #ff8c82;
+  --c-brand-shop: var(--krp-accent);
+  --c-blue-dark: var(--krp-accent-hover);
+  --action-primary: var(--krp-accent);
+  --c-blue-super-light: var(--krp-accent-soft);
+  --c-azure: var(--krp-accent-soft);
+  --c-brand-price: #ffd300;
+  --c-yellow-light: #ffe033;
+  --c-brand-bonus: #7bd11b;
+  --c-green: #8cd83e;
+  --c-green-light: #8cd83e;
+  --c-brand-pay: #c5cedb;
+  --c-transparent-black-40: rgba(0, 0, 0, 0.65);
+  --c-transparent-black-5: rgba(255, 255, 255, 0.06);
+  --c-transparent-white-80: rgba(23, 27, 34, 0.88);
+  --text-main: #e8edf4;
+  --back-layer1: var(--krp-surface-solid);
+
+  background-color: var(--krp-base-bg) !important;
+  color: #e8edf4 !important;
+}
+
+/* --- Fixed Abstract Gradient / Custom Uploaded Wallpaper Layer --- */
+html[data-krp-dark="1"][data-krp-has-bg="1"]::before {
+  content: "";
+  position: fixed;
+  inset: -28px;
+  z-index: -2;
+  pointer-events: none;
+  background-color: var(--krp-base-bg);
+  background-image: var(--krp-wallpaper);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  filter: blur(var(--krp-wallpaper-blur));
+  transform: translateZ(0);
+}
+
+html[data-krp-dark="1"][data-krp-has-bg="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: rgba(var(--krp-base-rgb), var(--krp-wallpaper-dim));
+}
+
+html[data-krp-dark="1"] body,
+html[data-krp-dark="1"] body.body,
+html[data-krp-dark="1"] #page,
+html[data-krp-dark="1"] .layout,
+html[data-krp-dark="1"] #__nuxt,
+html[data-krp-dark="1"] .d-layout,
+html[data-krp-dark="1"] #main,
+html[data-krp-dark="1"] .main__wrapper,
+html[data-krp-dark="1"] .index__wrapper {
+  background-color: var(--krp-base-bg) !important;
+  color: #e8edf4 !important;
+}
+
+/* Make page canvases transparent when an abstract/image wallpaper is active */
+html[data-krp-dark="1"][data-krp-has-bg="1"] body,
+html[data-krp-dark="1"][data-krp-has-bg="1"] body.body,
+html[data-krp-dark="1"][data-krp-has-bg="1"] #page,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .layout,
+html[data-krp-dark="1"][data-krp-has-bg="1"] #__nuxt,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .d-layout,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .d-layout > main,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .d-layout > div:has(.categories-slider-wrapper),
+html[data-krp-dark="1"][data-krp-has-bg="1"] .d-layout > div:has(.main-banner),
+html[data-krp-dark="1"][data-krp-has-bg="1"] #main,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .main__wrapper,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .index__wrapper,
+html[data-krp-dark="1"][data-krp-has-bg="1"] #mainSection,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .main-screen-index__main,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .main-screen-index__wrapper,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .services,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .kaspi-shop,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .products,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .entrepreneurs,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .kaspipay,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .kaspipay__wrapper,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .app-qr,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .categories-slider-wrapper,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .main-page-slider,
+html[data-krp-dark="1"][data-krp-has-bg="1"] .search-result {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* --- Fallback Logo Pill ONLY if JS SVG recoloring couldn't replace the image --- */
+html[data-krp-dark="1"] .krp-logo-fallback {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+  line-height: 0 !important;
+}
+
+/* ==========================================================================
+   1. Shared Topbars, Headers, Navigation & Footers across ALL Kaspi Apps
+   ========================================================================== */
+
+html[data-krp-dark="1"] #header,
+html[data-krp-dark="1"] .topbar,
+html[data-krp-dark="1"] .header,
+html[data-krp-dark="1"] .nav,
+html[data-krp-dark="1"] .navigation,
+html[data-krp-dark="1"] #footer,
+html[data-krp-dark="1"] .footer,
+html[data-krp-dark="1"] .footer__main,
+html[data-krp-dark="1"] .mount-topbar,
+html[data-krp-dark="1"] .mount-nav,
+html[data-krp-dark="1"] .mount-footer,
+html[data-krp-dark="1"] .d-layout__container,
+html[data-krp-dark="1"] .d-layout > div,
+html[data-krp-dark="1"] .d-layout > header,
+html[data-krp-dark="1"] .d-layout > footer {
+  background-color: var(--krp-header-bg) !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .d-layout > main,
+html[data-krp-dark="1"] .d-layout > div:has(.categories-slider-wrapper),
+html[data-krp-dark="1"] .d-layout > div:has(.main-banner) {
+  background-color: var(--krp-base-bg) !important;
+}
+
+html[data-krp-dark="1"] .city-picker__button {
+  background-color: transparent !important;
+}
+
+html[data-krp-dark="1"] .topbar,
+html[data-krp-dark="1"] #header .header {
+  box-shadow: 0 1px 0 var(--krp-border) !important;
+}
+
+/* Strengthen hover bridge between "Клиентам / Бизнесу / Kaspi Гид" and dropdown on kaspi.kz/ */
+#header .header__nav-wrapper::before {
+  content: "";
+  position: absolute;
+  top: -46px;
+  left: 0;
+  right: 0;
+  height: 50px;
+  background: transparent;
+}
+
+/* Make ALL topbar & navigation text clearly light (including DIV nav items!) */
+html[data-krp-dark="1"] .topbar__nav-link,
+html[data-krp-dark="1"] .topbar-navigation__item-title,
+html[data-krp-dark="1"] .header__nav-link,
+html[data-krp-dark="1"] .nav__el-link,
+html[data-krp-dark="1"] .nav__el-link-text,
+html[data-krp-dark="1"] .navigation__link,
+html[data-krp-dark="1"] .current-location,
+html[data-krp-dark="1"] .current-location__city,
+html[data-krp-dark="1"] .city-picker__button,
+html[data-krp-dark="1"] .city-picker__button > div,
+html[data-krp-dark="1"] .breadcrumbs__item,
+html[data-krp-dark="1"] .vertical-menu__title,
+html[data-krp-dark="1"] .vertical-menu__item a,
+html[data-krp-dark="1"] .footer__title,
+html[data-krp-dark="1"] .footer__link {
+  color: #dce4f0 !important;
+}
+
+html[data-krp-dark="1"] .city-picker__button-city,
+html[data-krp-dark="1"] .navigation__link,
+html[data-krp-dark="1"] .navigation__link_all-categories {
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .topbar__nav-link:hover,
+html[data-krp-dark="1"] .topbar-navigation__item-title:hover,
+html[data-krp-dark="1"] .header__nav-link:hover,
+html[data-krp-dark="1"] .nav__el-link:hover,
+html[data-krp-dark="1"] .nav__el-link:hover .nav__el-link-text,
+html[data-krp-dark="1"] .navigation__link:hover,
+html[data-krp-dark="1"] .breadcrumbs__item:hover,
+html[data-krp-dark="1"] .vertical-menu__item a:hover,
+html[data-krp-dark="1"] .footer__link:hover {
+  color: var(--krp-accent-hover) !important;
+}
+
+/* Main portal language switcher (Қаз / Рус) */
+html[data-krp-dark="1"] .lang-switcher__item {
+  color: #9aa6b8 !important;
+  border-color: var(--krp-border) !important;
+  background-color: transparent !important;
+}
+
+html[data-krp-dark="1"] .lang-switcher__item:hover {
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .lang-switcher__item--active {
+  background-color: var(--krp-surface-2) !important;
+  color: #ffffff !important;
+  border-color: var(--krp-border-strong) !important;
+}
+
+/* Header dropdown menus (solid elevated dark surface for crisp legibility) */
+html[data-krp-dark="1"] .header__nav-wrapper,
+html[data-krp-dark="1"] .header__nav-list,
+html[data-krp-dark="1"] .topbar-navigation__item-group-wrapper,
+html[data-krp-dark="1"] .topbar-navigation-item-group,
+html[data-krp-dark="1"] .search-bar__suggestions,
+html[data-krp-dark="1"] .autocomplete,
+html[data-krp-dark="1"] .dropdown__menu,
+html[data-krp-dark="1"] .select__options,
+html[data-krp-dark="1"] .nav__submenu,
+html[data-krp-dark="1"] .dialog,
+html[data-krp-dark="1"] .modal,
+html[data-krp-dark="1"] .popup,
+html[data-krp-dark="1"] .ks-modal {
+  background-color: var(--krp-surface-solid) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: #e8edf4 !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58) !important;
+}
+
+html[data-krp-dark="1"] .header__nav-list-group {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+html[data-krp-dark="1"] .header__nav-list-title,
+html[data-krp-dark="1"] .topbar-navigation-item-group__item-title {
+  color: #ffffff !important;
+}
+
+html[data-krp-dark="1"] .header__nav-list-item,
+html[data-krp-dark="1"] .topbar-navigation-item-group__item-list-item a {
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .header__nav-list-item:hover,
+html[data-krp-dark="1"] .topbar-navigation-item-group__item-list-item a:hover {
+  color: var(--krp-accent-hover) !important;
+}
+
+/* "Все категории" Mega-Menu (both legacy /shop/c/*, /shop/p/* and Nuxt /shop/) */
+html[data-krp-dark="1"] .nav__sub,
+html[data-krp-dark="1"] .nav__sub-content,
+html[data-krp-dark="1"] .nav__sub-inner,
+html[data-krp-dark="1"] .nav__sub-list-row,
+html[data-krp-dark="1"] .nav__flex-content,
+html[data-krp-dark="1"] .nav__sub-el,
+html[data-krp-dark="1"] .navigation__sub-menu-wrapper,
+html[data-krp-dark="1"] .navigation-all,
+html[data-krp-dark="1"] .navigation-all-container,
+html[data-krp-dark="1"] .navigation-all__list,
+html[data-krp-dark="1"] .navigation-sub-menu {
+  background-color: var(--krp-surface-solid) !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .nav__sub,
+html[data-krp-dark="1"] .navigation__sub-menu-wrapper {
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6) !important;
+}
+
+html[data-krp-dark="1"] .nav__sub-list-row-el,
+html[data-krp-dark="1"] .navigation-all__list-link {
+  color: var(--krp-accent) !important;
+  border-color: var(--krp-border) !important;
+}
+
+html[data-krp-dark="1"] .nav__sub-list-row-el:hover,
+html[data-krp-dark="1"] .nav__sub-list-row-el._active,
+html[data-krp-dark="1"] .navigation-all__list-link:hover {
+  background-color: var(--krp-surface-2) !important;
+  color: var(--krp-accent-hover) !important;
+}
+
+html[data-krp-dark="1"] .nav__flex-title,
+html[data-krp-dark="1"] .nav__sub-el-title,
+html[data-krp-dark="1"] .nav__sub-el-link,
+html[data-krp-dark="1"] .navigation-sub-menu__title,
+html[data-krp-dark="1"] .navigation-sub-menu__grid-col-title,
+html[data-krp-dark="1"] .navigation-sub-menu__grid-col-title-single {
+  color: #f0f4fa !important;
+}
+
+html[data-krp-dark="1"] .nav__sub-list-el-link {
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .nav__sub-list-el-link:hover {
+  color: var(--krp-accent-hover) !important;
+}
+
+/* Search bar & inputs */
+html[data-krp-dark="1"] .search-bar__wrapper,
+html[data-krp-dark="1"] .search-bar__input-wrapper,
+html[data-krp-dark="1"] .search-bar__input-container,
+html[data-krp-dark="1"] input.search-bar__input,
+html[data-krp-dark="1"] input.search-bar__input-field,
+html[data-krp-dark="1"] input[type="text"],
+html[data-krp-dark="1"] input[type="search"],
+html[data-krp-dark="1"] input[type="number"],
+html[data-krp-dark="1"] input[type="tel"],
+html[data-krp-dark="1"] input[type="email"],
+html[data-krp-dark="1"] textarea,
+html[data-krp-dark="1"] select {
+  background-color: var(--krp-surface-2) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] input::placeholder,
+html[data-krp-dark="1"] textarea::placeholder {
+  color: #7c889b !important;
+}
+
+html[data-krp-dark="1"] .search-bar__shop-title,
+html[data-krp-dark="1"] .search-bar__shop-link,
+html[data-krp-dark="1"] .search-bar__select {
+  background-color: var(--krp-surface-solid) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .navigation__item {
+  border-color: var(--krp-border) !important;
+}
+
+/* ==========================================================================
+   2. Main Portal (https://kaspi.kz/) Sections & Cards
+   ========================================================================== */
+
+html[data-krp-dark="1"] #mainSection,
+html[data-krp-dark="1"] .main-screen-index__main,
+html[data-krp-dark="1"] .main-screen-index__wrapper {
+  background: linear-gradient(180deg, var(--krp-header-bg) 0%, var(--krp-base-bg) 100%) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .services,
+html[data-krp-dark="1"] .kaspi-shop,
+html[data-krp-dark="1"] .products,
+html[data-krp-dark="1"] .entrepreneurs,
+html[data-krp-dark="1"] .kaspipay,
+html[data-krp-dark="1"] .kaspipay__wrapper,
+html[data-krp-dark="1"] .app-qr {
+  background-color: var(--krp-base-bg) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .services__main-title,
+html[data-krp-dark="1"] .kaspi-shop__title,
+html[data-krp-dark="1"] .products__title,
+html[data-krp-dark="1"] .entrepreneurs__title,
+html[data-krp-dark="1"] .terminal__title,
+html[data-krp-dark="1"] .stay-partner__title,
+html[data-krp-dark="1"] .app-qr__title {
+  color: #f0f4fa !important;
+}
+
+/* Glass-capable main portal cards & wrappers */
+html[data-krp-dark="1"] .stay-partner,
+html[data-krp-dark="1"] .terminal,
+html[data-krp-dark="1"] .app-qr__wrapper,
+html[data-krp-dark="1"] .services-card,
+html[data-krp-dark="1"] .category-card,
+html[data-krp-dark="1"] .product-card,
+html[data-krp-dark="1"] .entrepreneurs__mobapp,
+html[data-krp-dark="1"] .partner-card {
+  background-color: var(--krp-surface-bg) !important;
+  border: 1px solid var(--krp-border) !important;
+  color: #e8edf4 !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28) !important;
+  backdrop-filter: blur(var(--krp-card-blur));
+}
+
+html[data-krp-dark="1"] .services-card:hover,
+html[data-krp-dark="1"] .category-card:hover,
+html[data-krp-dark="1"] .product-card:hover,
+html[data-krp-dark="1"] .partner-card:hover {
+  border-color: var(--krp-border-strong) !important;
+}
+
+html[data-krp-dark="1"] .services-card__name,
+html[data-krp-dark="1"] .product-card__title,
+html[data-krp-dark="1"] .entrepreneurs__mobapp-details,
+html[data-krp-dark="1"] .partner-card__description,
+html[data-krp-dark="1"] .terminal__type {
+  color: #a9b5c7 !important;
+}
+
+html[data-krp-dark="1"] .services-card__description,
+html[data-krp-dark="1"] .product-card__action,
+html[data-krp-dark="1"] .product-card__action div,
+html[data-krp-dark="1"] .partner-card__action a {
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .category-card__title,
+html[data-krp-dark="1"] .product-card__description,
+html[data-krp-dark="1"] .entrepreneurs__mobapp-title,
+html[data-krp-dark="1"] .partner-card__title {
+  color: #edf2f8 !important;
+}
+
+html[data-krp-dark="1"] .services-card__image img {
+  filter: brightness(1.3) opacity(0.75) !important;
+}
+
+html[data-krp-dark="1"] .app-qr__image img {
+  background: #ffffff !important;
+  padding: 10px !important;
+  border-radius: 12px !important;
+}
+
+/* ==========================================================================
+   3. Shop Home Page (https://kaspi.kz/shop/, Nuxt app)
+   ========================================================================== */
+
+html[data-krp-dark="1"] .categories-slider-wrapper,
+html[data-krp-dark="1"] .main-page-slider {
+  background-color: var(--krp-base-bg) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] a.category-item {
+  background-color: var(--krp-surface-bg) !important;
+  border: 1px solid var(--krp-border) !important;
+  color: #e8edf4 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+  backdrop-filter: blur(var(--krp-card-blur));
+}
+
+html[data-krp-dark="1"] a.category-item:hover {
+  border-color: var(--krp-border-strong) !important;
+}
+
+html[data-krp-dark="1"] .category-item__title {
+  color: #edf2f8 !important;
+}
+
+html[data-krp-dark="1"] .category-item .ds-image,
+html[data-krp-dark="1"] .category-card__image {
+  background-color: #f3f5f8 !important;
+  border-radius: 10px !important;
+  padding: 6px !important;
+  box-sizing: border-box !important;
+}
+
+html[data-krp-dark="1"] .category-item .ds-image__img,
+html[data-krp-dark="1"] .category-card__image img {
+  filter: brightness(0.96) !important;
+}
+
+html[data-krp-dark="1"] .categories-slider__controls-prev,
+html[data-krp-dark="1"] .categories-slider__controls-next {
+  background-color: var(--krp-surface-2) !important;
+  border: 1px solid var(--krp-border-strong) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-krp-dark="1"] .categories-slider__controls-prev:hover,
+html[data-krp-dark="1"] .categories-slider__controls-next:hover {
+  background-color: var(--krp-surface-3) !important;
+}
+
+html[data-krp-dark="1"] .categories-slider__controls-prev svg path,
+html[data-krp-dark="1"] .categories-slider__controls-next svg path,
+html[data-krp-dark="1"] .carousel__slider-controls svg.slick-arrow path {
+  fill: #e8edf4 !important;
+  fill-opacity: 0.9 !important;
+}
+
+html[data-krp-dark="1"] .carousel__slider-controls svg.slick-arrow circle {
+  fill: var(--krp-surface-2) !important;
+  stroke: var(--krp-border-strong) !important;
+}
+
+/* ==========================================================================
+   4. Product Page (/shop/p/*), Sellers Table & Reviews
+   ========================================================================== */
+
+html[data-krp-dark="1"] .item,
+html[data-krp-dark="1"] .tabs-content,
+html[data-krp-dark="1"] .merchant-profile,
+html[data-krp-dark="1"] .merchant-card {
+  background-color: var(--krp-surface-bg) !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+  backdrop-filter: blur(var(--krp-card-blur));
+}
+
+html[data-krp-dark="1"] .item__inner,
+html[data-krp-dark="1"] .tabs-content__container,
+html[data-krp-dark="1"] .tab-content__el,
+html[data-krp-dark="1"] .offer-selection,
+html[data-krp-dark="1"] .sellers-table,
+html[data-krp-dark="1"] .seller-table__inner,
+html[data-krp-dark="1"] .reviews,
+html[data-krp-dark="1"] .reviews__inner,
+html[data-krp-dark="1"] .specifications-list,
+html[data-krp-dark="1"] .description {
+  background-color: transparent !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .item__heading,
+html[data-krp-dark="1"] .item-content__el-heading,
+html[data-krp-dark="1"] .item__price-once,
+html[data-krp-dark="1"] .sellers-table__price-cell-text,
+html[data-krp-dark="1"] .reviews__author,
+html[data-krp-dark="1"] .reviews__review-text,
+html[data-krp-dark="1"] .reviews__review-text p,
+html[data-krp-dark="1"] .reviews__review-text b,
+html[data-krp-dark="1"] .specifications-list__spec-definition,
+html[data-krp-dark="1"] .short-specifications li,
+html[data-krp-dark="1"] .item__rating-value,
+html[data-krp-dark="1"] .item-card__prices-price {
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .item__sku,
+html[data-krp-dark="1"] .item__price-heading,
+html[data-krp-dark="1"] .item__price-info,
+html[data-krp-dark="1"] .item__zoom-tooltip,
+html[data-krp-dark="1"] .reviews__date,
+html[data-krp-dark="1"] .reviews__review-rating,
+html[data-krp-dark="1"] .reviews__panel-label,
+html[data-krp-dark="1"] .specifications-list__spec-term,
+html[data-krp-dark="1"] .sellers-table__header,
+html[data-krp-dark="1"] .sellers-table__delivery-date,
+html[data-krp-dark="1"] .sellers-table__delivery-price,
+html[data-krp-dark="1"] .item-card__prices-title,
+html[data-krp-dark="1"] .item-card__add-info,
+html[data-krp-dark="1"] .filters__count {
+  color: #98a4b5 !important;
+}
+
+html[data-krp-dark="1"] .item__price {
+  border-color: var(--krp-border) !important;
+}
+
+/* Tabs */
+html[data-krp-dark="1"] .tabs-content__tabs-container {
+  background-color: var(--krp-header-bg) !important;
+  border-color: var(--krp-border) !important;
+}
+
+html[data-krp-dark="1"] .tabs-content__tab {
+  background-color: var(--krp-surface-2) !important;
+  border-color: var(--krp-border) !important;
+  color: #b7c2d2 !important;
+}
+
+html[data-krp-dark="1"] .tabs-content__tab._active {
+  background-color: var(--krp-surface-solid) !important;
+  color: #ffffff !important;
+  border-bottom-color: var(--krp-surface-solid) !important;
+}
+
+/* Sellers / Offers Table */
+html[data-krp-dark="1"] table.sellers-table__self,
+html[data-krp-dark="1"] table.sellers-table__self tr,
+html[data-krp-dark="1"] table.sellers-table__self td,
+html[data-krp-dark="1"] table.sellers-table__self th {
+  background-color: transparent !important;
+  border-color: var(--krp-border) !important;
+}
+
+html[data-krp-dark="1"] table.sellers-table__self tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+html[data-krp-dark="1"] .loan-selector__el {
+  background-color: var(--krp-surface-2) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: #d6dfeb !important;
+}
+
+html[data-krp-dark="1"] .loan-selector__el._active {
+  background-color: var(--krp-accent) !important;
+  border-color: var(--krp-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Reviews borders & native filter buttons */
+html[data-krp-dark="1"] .reviews__review {
+  border-color: var(--krp-border) !important;
+}
+
+html[data-krp-dark="1"] .button._blue-light,
+html[data-krp-dark="1"] .button._secondary {
+  background-color: var(--krp-surface-2) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: var(--krp-accent-hover) !important;
+}
+
+html[data-krp-dark="1"] .button._blue-light._active {
+  background-color: var(--krp-accent) !important;
+  border-color: var(--krp-accent) !important;
+  color: #ffffff !important;
+}
+
+html[data-krp-dark="1"] .button._blue-light:hover,
+html[data-krp-dark="1"] .button._secondary:hover {
+  background-color: var(--krp-surface-3) !important;
+}
+
+html[data-krp-dark="1"] a {
+  color: var(--krp-accent);
+}
+
+html[data-krp-dark="1"] a:hover {
+  color: var(--krp-accent-hover);
+}
+
+/* ==========================================================================
+   5. Catalog, Search & Sidebar Filters (/shop/c/*, /shop/search/*)
+   ========================================================================== */
+
+html[data-krp-dark="1"] .search-result {
+  background-color: var(--krp-base-bg) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .filters,
+html[data-krp-dark="1"] .search-result__sorting,
+html[data-krp-dark="1"] .item-card,
+html[data-krp-dark="1"] .pagination__el {
+  background-color: var(--krp-surface-bg) !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+  backdrop-filter: blur(var(--krp-card-blur));
+}
+
+html[data-krp-dark="1"] .filters__filter,
+html[data-krp-dark="1"] .select,
+html[data-krp-dark="1"] .select__title {
+  background-color: transparent !important;
+  border-color: var(--krp-border) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .filters__filter-title,
+html[data-krp-dark="1"] .filters__filter-row__description-label,
+html[data-krp-dark="1"] .tree__item._active > .tree__link {
+  color: #edf2f8 !important;
+}
+
+html[data-krp-dark="1"] .filters__filter-row__checkbox,
+html[data-krp-dark="1"] .form__checkbox {
+  border-color: var(--krp-border-strong) !important;
+  background-color: var(--krp-surface-2) !important;
+}
+
+html[data-krp-dark="1"] .item-card:hover {
+  border-color: var(--krp-accent-border) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+html[data-krp-dark="1"] .item-card__name-link,
+html[data-krp-dark="1"] .tree__link {
+  color: var(--krp-accent) !important;
+}
+
+html[data-krp-dark="1"] .item-card__name-link:hover,
+html[data-krp-dark="1"] .tree__link:hover {
+  color: var(--krp-accent-hover) !important;
+}
+
+html[data-krp-dark="1"] .pagination__el._active {
+  background-color: var(--krp-accent) !important;
+  border-color: var(--krp-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Keep promo yellow installment pills readable (black text on yellow) */
+html[data-krp-dark="1"] .item__price-month,
+html[data-krp-dark="1"] .item-card__instalment .item-card__prices-price,
+html[data-krp-dark="1"] .product-card-installment-badge {
+  color: #111418 !important;
+}
+
+html[data-krp-dark="1"] .item__price-month {
+  background-color: #ffd300 !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+}
+
+/* Smart Product Image Preservation (NO color inversion!) */
+html[data-krp-dark="1"] .item__slider-pic-wrapper,
+html[data-krp-dark="1"] .item__slider-thumb,
+html[data-krp-dark="1"] .item-card__image-wrapper {
+  background-color: #ffffff !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+
+html[data-krp-dark="1"] .item__slider-pic,
+html[data-krp-dark="1"] .item__slider-thumb-pic,
+html[data-krp-dark="1"] .item-card__image {
+  filter: brightness(0.95) !important;
+}
+
+html[data-krp-dark="1"] .item__slider-thumb {
+  border: 2px solid var(--krp-border) !important;
+}
+
+html[data-krp-dark="1"] .item__slider-thumb.active {
+  border-color: var(--krp-accent) !important;
+}
+
+/* Keep Kaspi red primary CTA buttons crisp */
+html[data-krp-dark="1"] .button._red,
+html[data-krp-dark="1"] .sellers-table__buy-cell-button,
+html[data-krp-dark="1"] a.entrepreneurs__button {
+  color: #ffffff !important;
+}
+
+/* Specs dotted leaders */
+html[data-krp-dark="1"] .specifications-list__spec-term-text,
+html[data-krp-dark="1"] .specifications-list__spec-definition {
+  background-color: var(--krp-surface-solid) !important;
+}
+
+/* ==========================================================================
+   Global Extension Controls (Header Theme Toggle, Catalog Quick Links, Top Btn)
+   ========================================================================== */
+
+.krp-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  margin-left: 12px;
+  border-radius: 999px;
+  border: 1px solid #dce2ea;
+  background: #f5f7fa;
+  color: #2b323e;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.krp-theme-toggle--floating {
+  position: fixed;
+  top: 21px;
+  right: 18px;
+  z-index: 2147482100;
+  margin-left: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.krp-theme-toggle:hover {
+  background: #e8eef6;
+  border-color: #c2cedd;
+}
+
+.krp-theme-toggle:active {
+  transform: scale(0.97);
+}
+
+html[data-krp-dark="1"] .krp-theme-toggle {
+  background: var(--krp-surface-2) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: #e8edf4 !important;
+}
+
+html[data-krp-dark="1"] .krp-theme-toggle:hover {
+  background: var(--krp-surface-3) !important;
+  border-color: var(--krp-accent) !important;
+}
+
+/* Catalog card quick "Отзывы" shortcut */
+.krp-catalog-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(128, 140, 158, 0.25);
+}
+
+.krp-catalog-quick__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #eef7fc;
+  border: 1px solid #d5eaf7;
+  color: #0089d0 !important;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.krp-catalog-quick__btn:hover {
+  background: #dcf0fb;
+  border-color: #a8d5f2;
+}
+
+html[data-krp-dark="1"] .krp-catalog-quick__btn {
+  background: var(--krp-accent-soft) !important;
+  border-color: var(--krp-accent-border) !important;
+  color: var(--krp-accent-hover) !important;
+}
+
+html[data-krp-dark="1"] .krp-catalog-quick__btn:hover {
+  border-color: var(--krp-accent) !important;
+}
+
+.krp-catalog-quick__sku {
+  font-size: 11px;
+  color: #8c96a6;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.krp-catalog-quick__sku:hover {
+  color: #0089d0;
+  background: rgba(0, 137, 208, 0.08);
+}
+
+html[data-krp-dark="1"] .krp-catalog-quick__sku:hover {
+  color: var(--krp-accent-hover);
+  background: var(--krp-accent-soft);
+}
+
+/* Floating Back-to-Top button */
+.krp-back-to-top {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 2147482000;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #d9e1eb;
+  background: rgba(255, 255, 255, 0.94);
+  color: #2b323e;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.15s ease;
+}
+
+.krp-back-to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.krp-back-to-top:hover {
+  background: #f14635;
+  border-color: #f14635;
+  color: #ffffff;
+}
+
+html[data-krp-dark="1"] .krp-back-to-top {
+  background: var(--krp-surface-solid) !important;
+  border-color: var(--krp-border-strong) !important;
+  color: #e8edf4 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-krp-dark="1"] .krp-back-to-top:hover {
+  background: var(--krp-accent) !important;
+  border-color: var(--krp-accent) !important;
+  color: #ffffff !important;
+}
