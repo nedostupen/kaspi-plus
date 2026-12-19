@@ -1,0 +1,65 @@
+{
+  "manifest_version": 3,
+  "name": "Kaspi Plus — Фото отзывов, Тёмная тема и Инструменты",
+  "version": "2.2.0",
+  "description": "Фото и магазин в отзывах, вкладки «С фото» и «Отрицательные», тёмная тема для всего Kaspi.kz, аналитика отзывов, сравнение цен продавцов и локальная история цен.",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_page": "popup/popup.html",
+  "action": {
+    "default_title": "Kaspi Plus — Настройки",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://kaspi.kz/*",
+        "https://*.kaspi.kz/*"
+      ],
+      "js": [
+        "src/theme-init.js"
+      ],
+      "css": [
+        "src/dark-theme.css"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "https://kaspi.kz/shop/p/*",
+        "https://*.kaspi.kz/shop/p/*"
+      ],
+      "js": [
+        "src/interceptor.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://kaspi.kz/shop/p/*",
+        "https://*.kaspi.kz/shop/p/*"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "css": [
+        "src/styles.css"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ]
+}
