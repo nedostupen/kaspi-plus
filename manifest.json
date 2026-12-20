@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Kaspi Plus — Фото отзывов, Тёмная тема и Инструменты",
-  "version": "2.2.0",
-  "description": "Фото и магазин в отзывах, вкладки «С фото» и «Отрицательные», тёмная тема для всего Kaspi.kz, аналитика отзывов, сравнение цен продавцов и локальная история цен.",
+  "version": "2.3.1",
+  "description": "Фото и магазин в отзывах, тёмная тема и кастомные фоны, своя вилка цены «от — до», фильтры без прыжка наверх и сортировка по умолчанию для Kaspi.kz.",
   "permissions": [
     "storage"
   ],
@@ -57,6 +57,35 @@
       ],
       "css": [
         "src/styles.css"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "https://kaspi.kz/shop/c/*",
+        "https://*.kaspi.kz/shop/c/*",
+        "https://kaspi.kz/shop/search*",
+        "https://*.kaspi.kz/shop/search*"
+      ],
+      "js": [
+        "src/catalog-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://kaspi.kz/shop/c/*",
+        "https://*.kaspi.kz/shop/c/*",
+        "https://kaspi.kz/shop/search*",
+        "https://*.kaspi.kz/shop/search*"
+      ],
+      "js": [
+        "src/catalog.js"
+      ],
+      "css": [
+        "src/catalog.css"
       ],
       "run_at": "document_start",
       "world": "ISOLATED"
