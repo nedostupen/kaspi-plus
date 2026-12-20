@@ -18,7 +18,7 @@
       </div>
       <div class="header__right">
         <button type="button" id="openFullTabBtn" class="icon-pill-btn" title="Открыть студию тем в отдельной вкладке (удобно для загрузки обоев)">↗</button>
-        <span class="version">v2.2</span>
+        <span class="version" id="extVersion">v2.3.1</span>
       </div>
     </header>
 
@@ -83,11 +83,46 @@
 
         <label class="toggle-row">
           <div class="toggle-row__info">
-            <span class="toggle-row__title">Удобства в каталоге</span>
-            <span class="toggle-row__desc">Кнопка «Отзывы с фото» на карточках и «Наверх»</span>
+            <span class="toggle-row__title">Кнопка «Фото» в каталоге и «Наверх»</span>
+            <span class="toggle-row__desc">Быстрый переход к фото-отзывам с карточек каталога</span>
           </div>
           <input type="checkbox" class="toggle" data-key="catalogTools">
         </label>
+      </section>
+
+      <section class="section">
+        <div class="section__label">Каталог и фильтры</div>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Своя вилка цены «От — До»</span>
+            <span class="toggle-row__desc">Поля произвольной цены прямо в фильтре «Цена»</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="customPriceFilter">
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Без прыжка наверх в фильтрах</span>
+            <span class="toggle-row__desc">Страница не улетает вверх при клике по галочкам</span>
+          </div>
+          <input type="checkbox" class="toggle" data-key="noFilterScroll">
+        </label>
+
+        <div class="select-row">
+          <div class="toggle-row__info">
+            <span class="toggle-row__title">Сортировка по умолчанию</span>
+            <span class="toggle-row__desc">Вместо «Популярные» на сайте Kaspi.kz</span>
+          </div>
+          <select id="defaultSortSelect" class="select-control" aria-label="Сортировка по умолчанию">
+            <option value="none">Как на Kaspi</option>
+            <option value="remember">Запоминать последнюю</option>
+            <option value="rating">Высокий рейтинг</option>
+            <option value="price-asc">Сначала дешёвые</option>
+            <option value="price-desc">Сначала дорогие</option>
+            <option value="created-desc">Новинки</option>
+          </select>
+        </div>
       </section>
 
       <footer class="footer">

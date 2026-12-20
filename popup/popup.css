@@ -289,6 +289,35 @@ body.is-standalone .app {
   transform: translateX(16px);
 }
 
+.select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0 1px;
+  border-top: 1px solid var(--border);
+}
+
+.select-control {
+  height: 28px;
+  max-width: 152px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+}
+
+.select-control:focus,
+.select-control:hover {
+  border-color: var(--accent);
+}
+
 /* --- Theme Presets Grid --- */
 .presets-grid {
   display: grid;

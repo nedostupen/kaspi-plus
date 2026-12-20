@@ -117,6 +117,10 @@
     sellerPriceDiff: true,
     productTools: true,
     catalogTools: true,
+    customPriceFilter: true,
+    noFilterScroll: true,
+    defaultSort: 'none',
+    lastChosenSort: 'rating',
   };
 
   let currentSettings = { ...DEFAULT_SETTINGS, themeCustom: { ...DEFAULT_THEME_CUSTOM } };
@@ -174,6 +178,12 @@
   const historyCountEl = document.getElementById('priceHistoryCount');
   const clearHistoryBtn = document.getElementById('clearHistoryBtn');
   const toastEl = document.getElementById('statusToast');
+  const extVersionEl = document.getElementById('extVersion');
+  const defaultSortSelect = document.getElementById('defaultSortSelect');
+
+  if (extVersionEl && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) {
+    extVersionEl.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
 
   function showToast(text) {
     if (!toastEl) return;
@@ -206,6 +216,9 @@
     }
     for (const input of toggles) {
       input.checked = Boolean(currentSettings[input.dataset.key]);
+    }
+    if (defaultSortSelect) {
+      defaultSortSelect.value = currentSettings.defaultSort || 'none';
     }
     for (const btn of presetBtns) {
       btn.classList.toggle('is-active', btn.dataset.preset === tc.preset);
@@ -380,6 +393,16 @@
       currentSettings[key] = input.checked;
       chrome.storage.sync.set({ [key]: input.checked }, () => {
         showToast('Настройка сохранена');
+      });
+    });
+  }
+
+  if (defaultSortSelect) {
+    defaultSortSelect.addEventListener('change', () => {
+      const val = defaultSortSelect.value || 'none';
+      currentSettings.defaultSort = val;
+      chrome.storage.sync.set({ defaultSort: val }, () => {
+        showToast('Сортировка по умолчанию сохранена');
       });
     });
   }
