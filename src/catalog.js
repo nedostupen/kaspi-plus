@@ -194,9 +194,37 @@
     return `${n} отзывов`;
   }
 
+  function isTrustedKaspiImageUrl(url) {
+    if (typeof url !== 'string' || !url.trim()) return false;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.protocol !== 'https:') return false;
+      const host = parsed.hostname.toLowerCase();
+      return (
+        host === 'kaspi.kz' ||
+        host.endsWith('.kaspi.kz') ||
+        host === 'cdn-kaspi.kz' ||
+        host.endsWith('.cdn-kaspi.kz')
+      );
+    } catch {
+      return false;
+    }
+  }
+
   function normalizeShopLink(link) {
     if (!link) return '#';
-    if (/^https?:\/\//i.test(link)) return link;
+    if (/^https?:\/\//i.test(link)) {
+      try {
+        const parsed = new URL(link);
+        const host = parsed.hostname.toLowerCase();
+        if (parsed.protocol === 'https:' && (host === 'kaspi.kz' || host.endsWith('.kaspi.kz'))) {
+          return parsed.href;
+        }
+        return '#';
+      } catch {
+        return '#';
+      }
+    }
     if (link.startsWith('/shop/')) return link;
     if (link.startsWith('/p/')) return `/shop${link}`;
     return `/shop/${link.replace(/^\/+/, '')}`;
@@ -761,7 +789,7 @@
       const stickersWrap = document.createElement('div');
       stickersWrap.className = 'krp-price-card__stickers';
       for (const p of item.promo.slice(0, 2)) {
-        const src = p?.img?.medium?.src || p?.img?.small?.src;
+        const src = [p?.img?.medium?.src, p?.img?.small?.src].find(isTrustedKaspiImageUrl);
         if (!src) continue;
         const badgeImg = document.createElement('img');
         badgeImg.src = src;
@@ -775,11 +803,11 @@
       }
     }
 
-    const previewSrc =
-      item?.previewImages?.[0]?.medium ||
-      item?.previewImages?.[0]?.small ||
-      item?.previewImages?.[0]?.large ||
-      '';
+    const previewSrc = [
+      item?.previewImages?.[0]?.medium,
+      item?.previewImages?.[0]?.small,
+      item?.previewImages?.[0]?.large,
+    ].find(isTrustedKaspiImageUrl) || '';
     if (previewSrc) {
       const img = document.createElement('img');
       img.className = 'item-card__image';

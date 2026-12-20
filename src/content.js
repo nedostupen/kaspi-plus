@@ -114,7 +114,14 @@
     if (typeof url !== 'string' || !url.trim()) return false;
     try {
       const parsed = new URL(url, window.location.origin);
-      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      if (parsed.protocol !== 'https:') return false;
+      const host = parsed.hostname.toLowerCase();
+      return (
+        host === 'kaspi.kz' ||
+        host.endsWith('.kaspi.kz') ||
+        host === 'cdn-kaspi.kz' ||
+        host.endsWith('.cdn-kaspi.kz')
+      );
     } catch {
       return false;
     }
