@@ -3,6 +3,8 @@
 
   const PRICE_HISTORY_KEY = 'krp_price_history_v1';
   const BG_IMAGE_STORAGE_KEY = 'krp_custom_bg_image_v1';
+  const MAX_UPLOAD_FILE_BYTES = 15 * 1024 * 1024; // 15 MB source file guard
+  const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
 
   const DEFAULT_THEME_CUSTOM = {
     preset: 'midnight',
@@ -251,6 +253,17 @@
     bgBlurVal.textContent = `${tc.bgBlur} px`;
   }
 
+  function saveSyncSettings(payload, successMsg = '', onDone = null) {
+    chrome.storage.sync.set(payload, () => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        showToast('Не удалось сохранить настройки (квота хранилища)');
+        return;
+      }
+      if (typeof onDone === 'function') onDone();
+      if (successMsg) showToast(successMsg);
+    });
+  }
+
   function commitThemeCustom(partial, message = '', immediate = false) {
     currentSettings.themeCustom = {
       ...DEFAULT_THEME_CUSTOM,
@@ -268,9 +281,7 @@
     renderAll();
 
     const doSave = () => {
-      chrome.storage.sync.set(payload, () => {
-        if (message) showToast(message);
-      });
+      saveSyncSettings(payload, message);
     };
 
     clearTimeout(saveCustomDebounce);
@@ -281,8 +292,29 @@
     }
   }
 
+  function hasValidImageSignature(buffer) {
+    const b = new Uint8Array(buffer);
+    if (b.length < 12) return false;
+    // JPEG: FF D8 FF
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true;
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return true;
+    // GIF: GIF87a / GIF89a
+    if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return true;
+    // WebP: RIFF....WEBP
+    if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return true;
+    // AVIF / HEIF: ....ftyp
+    if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return true;
+    return false;
+  }
+
   // --- Image Compression via Offscreen Canvas (fits cleanly in chrome.storage.local) ---
-  function compressImageFile(file) {
+  async function compressImageFile(file) {
+    const headBuf = await file.slice(0, 16).arrayBuffer();
+    if (!hasValidImageSignature(headBuf)) {
+      throw new Error('Файл не является корректным изображением (JPG, PNG, WebP, GIF, AVIF)');
+    }
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
@@ -294,6 +326,10 @@
           const maxH = 1080;
           let w = img.naturalWidth || img.width;
           let h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            reject(new Error('Повреждённое изображение'));
+            return;
+          }
           const ratio = Math.min(1, maxW / w, maxH / h);
           w = Math.max(1, Math.round(w * ratio));
           h = Math.max(1, Math.round(h * ratio));
@@ -380,10 +416,7 @@
   for (const btn of themeButtons) {
     btn.addEventListener('click', () => {
       currentSettings.themeMode = btn.dataset.theme;
-      chrome.storage.sync.set({ themeMode: currentSettings.themeMode }, () => {
-        renderAll();
-        showToast('Режим темы применён');
-      });
+      saveSyncSettings({ themeMode: currentSettings.themeMode }, 'Режим темы применён', renderAll);
     });
   }
 
@@ -391,9 +424,7 @@
     input.addEventListener('change', () => {
       const key = input.dataset.key;
       currentSettings[key] = input.checked;
-      chrome.storage.sync.set({ [key]: input.checked }, () => {
-        showToast('Настройка сохранена');
-      });
+      saveSyncSettings({ [key]: input.checked }, 'Настройка сохранена');
     });
   }
 
@@ -401,9 +432,7 @@
     defaultSortSelect.addEventListener('change', () => {
       const val = defaultSortSelect.value || 'none';
       currentSettings.defaultSort = val;
-      chrome.storage.sync.set({ defaultSort: val }, () => {
-        showToast('Сортировка по умолчанию сохранена');
-      });
+      saveSyncSettings({ defaultSort: val }, 'Сортировка по умолчанию сохранена');
     });
   }
 
@@ -476,8 +505,12 @@
   });
 
   async function processUploadedFile(file) {
-    if (!file || !file.type.startsWith('image/')) {
-      showToast('Выберите файл изображения (JPG, PNG, WebP)');
+    if (!file || !ALLOWED_IMAGE_MIMES.has((file.type || '').toLowerCase())) {
+      showToast('Выберите изображение (JPG, PNG, WebP, GIF или AVIF)');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_FILE_BYTES) {
+      showToast('Файл слишком большой (максимум 15 МБ)');
       return;
     }
     showToast('Сжимаем изображение...');
