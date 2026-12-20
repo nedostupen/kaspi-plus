@@ -1759,6 +1759,26 @@
     }
   }
 
+  function findProductBarAnchor() {
+    const desc = document.querySelector('.item__description');
+    if (desc) {
+      const buttons = desc.querySelectorAll('button, a');
+      for (const btn of buttons) {
+        const txt = (btn.textContent || '').trim();
+        if (/открыть в приложении|қосымшасында ашу/i.test(txt)) {
+          return { parent: btn.parentNode || desc, afterEl: btn };
+        }
+      }
+      const appBtn = desc.querySelector('button.button._red._white, .item__app-link');
+      if (appBtn) {
+        return { parent: appBtn.parentNode || desc, afterEl: appBtn };
+      }
+      return { parent: desc, afterEl: null };
+    }
+    const rightCol = document.querySelector('.item__inner-right') || document.querySelector('.item__rating');
+    return rightCol ? { parent: rightCol, afterEl: null } : null;
+  }
+
   function enhanceProductHeader() {
     const existingBar = document.querySelector('.krp-product-bar');
     if (!state.settings.productTools) {
@@ -1766,10 +1786,8 @@
       return;
     }
 
-    const mountHost =
-      document.querySelector('.item__rating') ||
-      document.querySelector('.item__inner-right');
-    if (!mountHost) return;
+    const anchor = findProductBarAnchor();
+    if (!anchor || !anchor.parent) return;
 
     const productCode = state.productCode || extractProductCodeFromUrl(window.location.href);
     const titleEl = document.querySelector('h1.item__heading');
@@ -1784,7 +1802,7 @@
       if (productCode) {
         const skuBtn = document.createElement('button');
         skuBtn.type = 'button';
-        skuBtn.className = 'krp-pbar__btn';
+        skuBtn.className = 'krp-pbar__btn krp-pbar__sku';
         skuBtn.textContent = `📋 Код: ${productCode}`;
         skuBtn.title = 'Скопировать код товара';
         skuBtn.addEventListener('click', () => {
@@ -1839,7 +1857,17 @@
       popover.hidden = true;
       bar.appendChild(popover);
 
-      mountHost.appendChild(bar);
+      if (anchor.afterEl && anchor.afterEl.nextSibling) {
+        anchor.parent.insertBefore(bar, anchor.afterEl.nextSibling);
+      } else {
+        anchor.parent.appendChild(bar);
+      }
+    } else if (bar.parentNode !== anchor.parent) {
+      if (anchor.afterEl && anchor.afterEl.nextSibling) {
+        anchor.parent.insertBefore(bar, anchor.afterEl.nextSibling);
+      } else {
+        anchor.parent.appendChild(bar);
+      }
     }
 
     if (productCode && currentPrice) {

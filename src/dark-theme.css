@@ -829,28 +829,31 @@ html[data-krp-dark="1"] .krp-theme-toggle:hover {
   border-color: var(--krp-accent) !important;
 }
 
-/* Catalog card quick "Отзывы" shortcut */
-.krp-catalog-quick {
-  display: flex;
+/* Catalog card quick "📷 Фото" pill — flush right on .item-card__rating row */
+.item-card__rating.krp-rating-row {
+  display: flex !important;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(128, 140, 158, 0.25);
+  flex-wrap: nowrap;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .krp-catalog-quick__btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 3px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 7px;
   border-radius: 5px;
   background: #eef7fc;
   border: 1px solid #d5eaf7;
   color: #0089d0 !important;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   text-decoration: none !important;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -869,26 +872,6 @@ html[data-krp-dark="1"] .krp-catalog-quick__btn {
 
 html[data-krp-dark="1"] .krp-catalog-quick__btn:hover {
   border-color: var(--krp-accent) !important;
-}
-
-.krp-catalog-quick__sku {
-  font-size: 11px;
-  color: #8c96a6;
-  background: transparent;
-  border: none;
-  padding: 2px 4px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.krp-catalog-quick__sku:hover {
-  color: #0089d0;
-  background: rgba(0, 137, 208, 0.08);
-}
-
-html[data-krp-dark="1"] .krp-catalog-quick__sku:hover {
-  color: var(--krp-accent-hover);
-  background: var(--krp-accent-soft);
 }
 
 /* Floating Back-to-Top button */

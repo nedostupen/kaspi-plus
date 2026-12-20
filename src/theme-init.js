@@ -598,30 +598,28 @@
     updateHeaderToggleButton();
   }
 
-  // --- Catalog Quick Action Buttons ("📷 Отзывы" + 1-click SKU copy) ---
-  function extractSkuFromHref(href) {
-    if (!href) return null;
-    const m = href.match(/--(\d+)(?:\/|\?|#|$)/);
-    return m ? m[1] : null;
-  }
-
+  // --- Catalog Quick Action Button ("📷 Фото" aligned cleanly on .item-card__rating row) ---
   function enhanceCatalogCards() {
     const cards = document.querySelectorAll('.item-card');
     if (!cards.length) return;
 
     if (!settings.catalogTools) {
-      document.querySelectorAll('.krp-catalog-quick').forEach((el) => el.remove());
+      document.querySelectorAll('.krp-catalog-quick__btn').forEach((el) => el.remove());
+      document.querySelectorAll('.krp-rating-row').forEach((el) => el.classList.remove('krp-rating-row'));
       return;
     }
 
     for (const card of cards) {
-      if (card.querySelector('.krp-catalog-quick')) continue;
-      const info = card.querySelector('.item-card__info');
+      if (card.querySelector('.krp-catalog-quick__btn')) continue;
+      const ratingRow = card.querySelector('.item-card__rating');
       const link = card.querySelector('a.item-card__name-link[href*="/shop/p/"]');
-      if (!info || !link) continue;
+      if (!link) continue;
+
+      // Only show "📷 Фото" on cards that actually have a rating/reviews row (or fallback to info if no rating exists in mock)
+      const mountRow = ratingRow || card.querySelector('.item-card__info');
+      if (!mountRow) continue;
 
       const rawHref = link.getAttribute('href') || '';
-      const sku = extractSkuFromHref(rawHref);
       let reviewUrl;
       try {
         const u = new URL(rawHref, window.location.origin);
@@ -631,38 +629,19 @@
         continue;
       }
 
-      const bar = document.createElement('div');
-      bar.className = 'krp-catalog-quick';
-
       const revLink = document.createElement('a');
       revLink.className = 'krp-catalog-quick__btn';
       revLink.href = reviewUrl;
-      revLink.textContent = '📷 Отзывы с фото';
-      revLink.title = 'Открыть сразу вкладку отзывов этого товара';
+      revLink.textContent = '📷 Фото';
+      revLink.title = 'Открыть сразу отзывы с фото этого товара';
       revLink.addEventListener('click', (e) => e.stopPropagation());
-      bar.appendChild(revLink);
 
-      if (sku) {
-        const skuBtn = document.createElement('button');
-        skuBtn.type = 'button';
-        skuBtn.className = 'krp-catalog-quick__sku';
-        skuBtn.textContent = `#${sku}`;
-        skuBtn.title = 'Скопировать код товара';
-        skuBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          navigator.clipboard?.writeText(sku).then(() => {
-            const orig = skuBtn.textContent;
-            skuBtn.textContent = '✓ Скопировано';
-            setTimeout(() => {
-              skuBtn.textContent = orig;
-            }, 1300);
-          }).catch(() => {});
-        });
-        bar.appendChild(skuBtn);
+      if (ratingRow) {
+        ratingRow.classList.add('krp-rating-row');
+        ratingRow.appendChild(revLink);
+      } else {
+        mountRow.appendChild(revLink);
       }
-
-      info.appendChild(bar);
     }
   }
 
@@ -697,6 +676,14 @@
       backToTopBtn.title = 'Наверх';
       backToTopBtn.textContent = '↑';
       backToTopBtn.addEventListener('click', () => {
+        try {
+          window.postMessage(
+            { source: 'krp-catalog-iso', type: 'RELEASE_SCROLL_LOCK' },
+            window.location.origin
+          );
+        } catch {
+          // ignore
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
       document.body.appendChild(backToTopBtn);
