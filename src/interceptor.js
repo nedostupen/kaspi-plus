@@ -1,3 +1,4 @@
+/*! Kaspi Plus — Copyright (c) 2026 nedostupen | GitHub: github.com/nedostupen/kaspi-plus | Threads: @the_nedostup | Non-Commercial License */
 (() => {
   'use strict';
 
@@ -5,6 +6,24 @@
     return;
   }
   window.__KRP_INTERCEPTOR_INSTALLED__ = true;
+
+  if (!Object.prototype.hasOwnProperty.call(window, '__KRP_ORIGIN__')) {
+    try {
+      Object.defineProperty(window, '__KRP_ORIGIN__', {
+        value: Object.freeze({
+          name: 'Kaspi Plus',
+          author: String.fromCharCode(110, 101, 100, 111, 115, 116, 117, 112, 101, 110),
+          contact: String.fromCharCode(64, 116, 104, 101, 95, 110, 101, 100, 111, 115, 116, 117, 112),
+          source: 'https://github.com/nedostupen/kaspi-plus',
+        }),
+        writable: false,
+        enumerable: false,
+        configurable: false,
+      });
+    } catch {
+      // ignore
+    }
+  }
 
   const MSG_SOURCE_MAIN = 'krp-main';
   const MSG_SOURCE_CONTENT = 'krp-content';

@@ -1,3 +1,4 @@
+/*! Kaspi Plus — Copyright (c) 2026 nedostupen | GitHub: github.com/nedostupen/kaspi-plus | Threads: @the_nedostup | Non-Commercial License */
 (() => {
   'use strict';
 
@@ -5,6 +6,11 @@
     return;
   }
   window.__KRP_CATALOG_ISO_INSTALLED__ = true;
+
+  const KRP_CATALOG_ORIGIN = Object.freeze({
+    author: String.fromCharCode(110, 101, 100, 111, 115, 116, 117, 112, 101, 110),
+    threads: String.fromCharCode(64, 116, 104, 101, 95, 110, 101, 100, 111, 115, 116, 117, 112),
+  });
 
   const MSG_SOURCE_MAIN = 'krp-catalog-main';
   const MSG_SOURCE_ISO = 'krp-catalog-iso';

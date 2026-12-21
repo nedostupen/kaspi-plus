@@ -1,5 +1,13 @@
+/*! Kaspi Plus — Copyright (c) 2026 nedostupen | GitHub: github.com/nedostupen/kaspi-plus | Threads: @the_nedostup | Non-Commercial License */
 (() => {
   'use strict';
+
+  const KRP_PROVENANCE = Object.freeze({
+    project: 'kaspi-plus',
+    sigA: String.fromCharCode(110, 101, 100, 111, 115, 116, 117, 112, 101, 110),
+    sigT: String.fromCharCode(64, 116, 104, 101, 95, 110, 101, 100, 111, 115, 116, 117, 112),
+    repo: 'github.com/nedostupen/kaspi-plus',
+  });
 
   const LS_THEME_KEY = 'krp_theme_mode_v2';
   const LS_CUSTOM_KEY = 'krp_theme_custom_v1';
