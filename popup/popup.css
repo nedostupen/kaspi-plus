@@ -1,3 +1,4 @@
+/*! Kaspi Plus — Copyright (c) 2026 nedostupen | GitHub: github.com/nedostupen/kaspi-plus | Threads: @the_nedostup | Non-Commercial License */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -614,6 +615,39 @@ body.is-standalone .app {
 }
 
 .link-btn:hover {
+  text-decoration: underline;
+}
+
+.author-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.author-bar strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.author-bar__links {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.author-bar a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.author-bar a:hover {
   text-decoration: underline;
 }
 
