@@ -18,6 +18,10 @@
   const SS_MANUAL_SORT_KEY = 'krp_manual_sort_page_v1';
   const SS_REDIRECT_GUARD_KEY = 'krp_sort_redirect_guard_v1';
   const SS_PRICE_STATE_KEY = 'krp_custom_price_state_v1';
+  const PRICE_HISTORY_KEY = 'krp_price_history_v1';
+  const MAX_TRACKED_PRODUCTS = 1000;
+  const MAX_PRICE_POINTS = 60;
+  const PRICE_SNAPSHOT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h
 
   const MAX_KASPI_PAGES = 42; // Verified Kaspi pagination cap (pages 0..41, 24 items/page)
   const TARGET_BATCH_ITEMS = 24;
@@ -38,6 +42,7 @@
     defaultSort: 'none', // 'none' | 'remember' | 'rating' | 'price-asc' | 'price-desc' | 'created-desc'
     lastChosenSort: 'rating',
     catalogTools: true,
+    productTools: true,
   };
 
   let settings = { ...DEFAULT_SETTINGS };
@@ -1478,6 +1483,143 @@
     }
   });
 
+  // --- Feature 4 (v2.4.0): Passive Catalog Price Indexing (0 extra network requests) ---
+  const passiveRecordedKeys = new Set();
+  let passiveIndexTimer = null;
+
+  function extractProductCodeFromHref(href) {
+    if (!href) return null;
+    try {
+      const path = new URL(href, window.location.origin).pathname;
+      const m = path.match(/-(\d{4,})(?:\/|$)/);
+      return m ? m[1] : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function detectVisibleCityName() {
+    const el =
+      document.querySelector('.current-location__city') ||
+      document.querySelector('.city-picker__button-city');
+    return el ? (el.textContent || '').trim() : '';
+  }
+
+  function collectVisibleCatalogPriceSnapshots() {
+    const cards = document.querySelectorAll('.item-card');
+    if (!cards.length) return [];
+    const city = detectVisibleCityName();
+    const batch = [];
+
+    for (const card of cards) {
+      const link = card.querySelector('a.item-card__name-link[href]');
+      if (!link) continue;
+      const code = extractProductCodeFromHref(link.getAttribute('href') || link.href || '');
+      if (!code) continue;
+
+      const price = parseDomCardPrice(card);
+      if (!Number.isFinite(price) || price <= 0) continue;
+
+      const dedupeKey = `${code}:${price}`;
+      if (passiveRecordedKeys.has(dedupeKey)) continue;
+
+      const title = (link.textContent || '').trim();
+      const ratingEl = card.querySelector('.item-card__rating-value');
+      const ratingVal = ratingEl ? Number(String(ratingEl.textContent || '').replace(',', '.').trim()) : NaN;
+      const reviewsLinkEl = card.querySelector('.item-card__rating a');
+      const reviewsMatch = (reviewsLinkEl?.textContent || '').match(/\d[\d\s\u00A0]*/);
+      const reviewsVal = reviewsMatch ? Number(reviewsMatch[0].replace(/[\s\u00A0]/g, '')) : NaN;
+      const imgEl = card.querySelector('.item-card__image');
+      const rawImg = imgEl ? (imgEl.getAttribute('src') || imgEl.src || '') : '';
+      const img = isTrustedKaspiImageUrl(rawImg) ? rawImg : '';
+
+      batch.push({
+        code,
+        price,
+        title,
+        rating: Number.isFinite(ratingVal) && ratingVal > 0 ? ratingVal : null,
+        reviews: Number.isFinite(reviewsVal) && reviewsVal >= 0 ? reviewsVal : null,
+        img,
+        city,
+        dedupeKey,
+      });
+    }
+    return batch;
+  }
+
+  function flushPassiveCatalogPrices() {
+    if (!settings.productTools) return;
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+
+    const batch = collectVisibleCatalogPriceSnapshots();
+    if (!batch.length) return;
+
+    chrome.storage.local.get([PRICE_HISTORY_KEY], (res) => {
+      if (chrome.runtime && chrome.runtime.lastError) return;
+      const historyMap = (res && res[PRICE_HISTORY_KEY]) || {};
+      const now = Date.now();
+      let dirty = false;
+
+      for (const snap of batch) {
+        passiveRecordedKeys.add(snap.dedupeKey);
+        const point = { p: snap.price, t: now };
+        if (snap.rating !== null) point.r = snap.rating;
+        if (snap.reviews !== null) point.rv = snap.reviews;
+
+        let entry = historyMap[snap.code];
+        if (!entry || !Array.isArray(entry.points)) {
+          entry = {
+            title: snap.title || '',
+            img: snap.img || '',
+            city: snap.city || '',
+            points: [point],
+            minPrice: snap.price,
+            maxPrice: snap.price,
+            updatedAt: now,
+          };
+          historyMap[snap.code] = entry;
+          dirty = true;
+        } else {
+          const last = entry.points[entry.points.length - 1];
+          const priceChanged = !last || last.p !== snap.price;
+          const intervalPassed = !last || now - last.t >= PRICE_SNAPSHOT_INTERVAL_MS;
+          if (priceChanged || intervalPassed) {
+            entry.points.push(point);
+            if (entry.points.length > MAX_PRICE_POINTS) {
+              entry.points = entry.points.slice(-MAX_PRICE_POINTS);
+            }
+            const allPrices = entry.points.map((pt) => pt.p);
+            entry.minPrice = Math.min(...allPrices);
+            entry.maxPrice = Math.max(...allPrices);
+            entry.updatedAt = now;
+            dirty = true;
+          }
+          if (snap.title && !entry.title) { entry.title = snap.title; dirty = true; }
+          if (snap.img && !entry.img) { entry.img = snap.img; dirty = true; }
+          if (snap.city && entry.city !== snap.city) { entry.city = snap.city; dirty = true; }
+        }
+      }
+
+      if (!dirty) return;
+
+      const keys = Object.keys(historyMap);
+      if (keys.length > MAX_TRACKED_PRODUCTS) {
+        keys
+          .sort((a, b) => (historyMap[a].updatedAt || 0) - (historyMap[b].updatedAt || 0))
+          .slice(0, keys.length - MAX_TRACKED_PRODUCTS)
+          .forEach((oldKey) => delete historyMap[oldKey]);
+      }
+
+      chrome.storage.local.set({ [PRICE_HISTORY_KEY]: historyMap });
+    });
+  }
+
+  function schedulePassivePriceIndex() {
+    if (!settings.productTools) return;
+    clearTimeout(passiveIndexTimer);
+    passiveIndexTimer = setTimeout(flushPassiveCatalogPrices, 650);
+  }
+
   // --- Sync & DOM Observer ---
   let syncScheduled = false;
   let restoredPriceOnce = false;
@@ -1486,6 +1628,7 @@
     ensurePriceWidget();
     ensureSortPinButton();
     applyDefaultSortIfNeeded();
+    schedulePassivePriceIndex();
 
     if (!restoredPriceOnce && settings.customPriceFilter && findPriceFilterBlock() && document.querySelector('.item-cards-grid')) {
       restoredPriceOnce = true;

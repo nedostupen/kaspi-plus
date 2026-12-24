@@ -11,9 +11,9 @@
   const MSG_SOURCE_MAIN = 'krp-main';
   const MSG_SOURCE_CONTENT = 'krp-content';
   const PRICE_HISTORY_KEY = 'krp_price_history_v1';
-  const MAX_TRACKED_PRODUCTS = 250;
-  const MAX_PRICE_POINTS = 30;
-  const PRICE_SNAPSHOT_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12h
+  const MAX_TRACKED_PRODUCTS = 1000;
+  const MAX_PRICE_POINTS = 60;
+  const PRICE_SNAPSHOT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h
 
   const DEFAULT_SETTINGS = {
     themeMode: 'auto',
@@ -91,7 +91,9 @@
     filterPanelBound: new WeakSet(),
     priceHistoryEntry: null,
     priceTrackedForKey: null,
-    pricePopoverOpen: false,
+    priceCurrentValue: null,
+    priceModalOpen: false,
+    pricePeriodDays: 90, // 30 | 90 | 0 (all time)
     autoJumpHandled: false,
     pendingJumpToPicture: false,
   };
@@ -101,7 +103,7 @@
   function extractProductCodeFromUrl(url) {
     try {
       const path = new URL(url, window.location.origin).pathname;
-      const match = path.match(/--(\d+)(?:\/|$)/);
+      const match = path.match(/-(\d{4,})(?:\/|$)/);
       return match ? match[1] : null;
     } catch {
       return null;
@@ -243,7 +245,8 @@
     state.initialReviewsLoaded = false;
     state.priceHistoryEntry = null;
     state.priceTrackedForKey = null;
-    state.pricePopoverOpen = false;
+    state.priceCurrentValue = null;
+    closePriceModal();
 
     const existingView = document.querySelector('.krp-custom-view');
     if (existingView) existingView.remove();
@@ -1621,25 +1624,211 @@
     }
   }
 
-  // --- Product Card Smart Toolbar + Local Price History Tracker ---
+  // --- Product Card Smart Toolbar + Local Price Analytics Studio (v2.4.0) ---
+
+  const RU_MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+  function formatAxisDate(ts) {
+    try {
+      const d = new Date(ts);
+      return `${d.getDate()} ${RU_MONTHS_SHORT[d.getMonth()]}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function formatFullDateRu(ts) {
+    try {
+      const d = new Date(ts);
+      return `${d.getDate()} ${RU_MONTHS_SHORT[d.getMonth()]}. ${d.getFullYear()} г.`;
+    } catch {
+      return formatShortDate(ts);
+    }
+  }
+
+  function extractProductSnapshotMeta() {
+    const titleEl = document.querySelector('h1.item__heading');
+    const title = titleEl ? titleEl.textContent.trim() : '';
+
+    let rating = null;
+    const ratingValEl = document.querySelector('.item__rating-value');
+    if (ratingValEl) {
+      const n = Number(String(ratingValEl.textContent || '').replace(',', '.').trim());
+      if (Number.isFinite(n) && n > 0) rating = n;
+    } else {
+      const ratingEl = document.querySelector('.item__rating .rating');
+      const m = ratingEl?.className?.match(/(?:^|\s)_(\d{2})(?:\s|$)/);
+      if (m) rating = Number(m[1]) / 10;
+    }
+
+    let reviewsCount = null;
+    const revLink = document.querySelector('.item__rating a');
+    const rm = (revLink?.textContent || '').match(/\d[\d\s\u00A0]*/);
+    if (rm) {
+      const n = Number(rm[0].replace(/[\s\u00A0]/g, ''));
+      if (Number.isFinite(n) && n >= 0) reviewsCount = n;
+    }
+
+    let img = '';
+    const picEl = document.querySelector('.item__slider-pic');
+    const rawSrc = picEl ? (picEl.getAttribute('src') || picEl.src || '') : '';
+    if (isSafeHttpUrl(rawSrc)) img = rawSrc;
+
+    const cityEl =
+      document.querySelector('.current-location__city') ||
+      document.querySelector('.city-picker__button-city');
+    const city = cityEl ? cityEl.textContent.trim() : '';
+
+    return { title, rating, reviewsCount, img, city };
+  }
+
+  function computeMedian(nums) {
+    if (!nums.length) return 0;
+    const sorted = [...nums].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0
+      ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+      : sorted[mid];
+  }
+
+  function computePriceAnalytics(entry, currentPrice, periodDays = 90) {
+    const allPts = Array.isArray(entry?.points) ? entry.points.filter((pt) => pt && Number.isFinite(pt.p)) : [];
+    const now = Date.now();
+    let pts = allPts;
+    if (periodDays > 0 && allPts.length > 0) {
+      const cutoff = now - periodDays * 24 * 60 * 60 * 1000;
+      const inRange = allPts.filter((pt) => (pt.t || 0) >= cutoff);
+      if (inRange.length > 0) pts = inRange;
+    }
+    if (!pts.length && currentPrice) {
+      pts = [{ p: currentPrice, t: now }];
+    }
+
+    const effectivePrice = Number.isFinite(currentPrice) && currentPrice > 0
+      ? currentPrice
+      : (pts[pts.length - 1]?.p || 0);
+
+    let minPoint = pts[0];
+    let maxPoint = pts[0];
+    for (const pt of pts) {
+      if (pt.p < minPoint.p) minPoint = pt;
+      if (pt.p > maxPoint.p) maxPoint = pt;
+    }
+
+    const uniquePrices = new Set(pts.map((pt) => pt.p));
+    const medianPrice = computeMedian(pts.map((pt) => pt.p));
+
+    let prevDistinct = null;
+    for (let i = pts.length - 2; i >= 0; i--) {
+      if (pts[i].p !== effectivePrice) {
+        prevDistinct = pts[i];
+        break;
+      }
+    }
+
+    const diffFromMin = effectivePrice - minPoint.p;
+    const pctFromMin = minPoint.p > 0 ? Math.round((diffFromMin / minPoint.p) * 1000) / 10 : 0;
+    const diffFromPrev = prevDistinct ? effectivePrice - prevDistinct.p : 0;
+    const pctFromPrev = prevDistinct && prevDistinct.p > 0
+      ? Math.round((diffFromPrev / prevDistinct.p) * 1000) / 10
+      : 0;
+
+    // Rating & reviews growth across recorded points
+    const ptsWithReviews = pts.filter((pt) => typeof pt.rv === 'number' && Number.isFinite(pt.rv));
+    const ptsWithRating = pts.filter((pt) => typeof pt.r === 'number' && Number.isFinite(pt.r));
+    const latestRating = ptsWithRating.length ? ptsWithRating[ptsWithRating.length - 1].r : null;
+    const latestReviews = ptsWithReviews.length ? ptsWithReviews[ptsWithReviews.length - 1].rv : null;
+    const reviewsDelta = ptsWithReviews.length >= 2
+      ? latestReviews - ptsWithReviews[0].rv
+      : null;
+
+    let verdict;
+    if (uniquePrices.size < 2) {
+      verdict = {
+        tone: 'neutral',
+        icon: '📝',
+        title: pts.length > 1 ? 'Цена пока стабильна' : 'Наблюдение начато',
+        shortBadge: '',
+        desc: pts.length > 1
+          ? `Зафиксировано ${pts.length} наблюдений на уровне ${formatTenge(effectivePrice)}. При изменении цены график сразу покажет разницу.`
+          : `Мы запомнили цену ${formatTenge(effectivePrice)} локально в вашем браузере. Просматривайте каталог или открывайте товар позже — график и минимум соберутся автоматически.`,
+      };
+    } else if (diffFromMin <= 0) {
+      const belowMedian = medianPrice - effectivePrice;
+      verdict = {
+        tone: 'great',
+        icon: '🔥',
+        title: 'Исторический минимум!',
+        shortBadge: '🔥 Исторический минимум · График →',
+        desc: belowMedian > 0
+          ? `Самая низкая зафиксированная цена — на ${formatTenge(belowMedian)} дешевле обычной (${formatTenge(medianPrice)}).`
+          : `Самая низкая зафиксированная цена за выбранный период (бывало до ${formatTenge(maxPoint.p)}).`,
+      };
+    } else if (pctFromMin <= 2.5 || effectivePrice < medianPrice) {
+      verdict = {
+        tone: 'good',
+        icon: '✅',
+        title: 'Хорошая цена',
+        shortBadge: '',
+        desc: `Близко к вашему минимуму (${formatTenge(minPoint.p)} от ${formatFullDateRu(minPoint.t)}). Обычно цена около ${formatTenge(medianPrice)}.`,
+      };
+    } else {
+      verdict = {
+        tone: 'wait',
+        icon: '⏳',
+        title: 'Лучше подождать',
+        shortBadge: `⏳ Выше минимума на ${formatTenge(diffFromMin)} (+${pctFromMin}%) · График →`,
+        desc: `Сейчас на ${formatTenge(diffFromMin)} (+${pctFromMin}%) дороже вашего минимума (${formatTenge(minPoint.p)} от ${formatFullDateRu(minPoint.t)}). Обычно цена ближе к ${formatTenge(medianPrice)}.`,
+      };
+    }
+
+    return {
+      pts,
+      allCount: allPts.length,
+      effectivePrice,
+      minPoint,
+      maxPoint,
+      medianPrice,
+      prevDistinct,
+      diffFromMin,
+      pctFromMin,
+      diffFromPrev,
+      pctFromPrev,
+      uniqueCount: uniquePrices.size,
+      latestRating,
+      latestReviews,
+      reviewsDelta,
+      firstDate: pts[0]?.t || now,
+      lastDate: pts[pts.length - 1]?.t || now,
+      verdict,
+    };
+  }
 
   function trackLocalPrice(productCode, currentPrice, productTitle) {
     if (!productCode || !currentPrice) return;
     if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
 
+    state.priceCurrentValue = currentPrice;
     const trackKey = `${productCode}:${currentPrice}`;
     if (state.priceTrackedForKey === trackKey) return;
     state.priceTrackedForKey = trackKey;
 
+    const snapMeta = extractProductSnapshotMeta();
+
     chrome.storage.local.get([PRICE_HISTORY_KEY], (res) => {
       const historyMap = (res && res[PRICE_HISTORY_KEY]) || {};
       const now = Date.now();
-      let entry = historyMap[productCode];
+      const point = { p: currentPrice, t: now };
+      if (snapMeta.rating !== null) point.r = snapMeta.rating;
+      if (snapMeta.reviewsCount !== null) point.rv = snapMeta.reviewsCount;
 
+      let entry = historyMap[productCode];
       if (!entry || !Array.isArray(entry.points)) {
         entry = {
-          title: productTitle || '',
-          points: [{ p: currentPrice, t: now }],
+          title: productTitle || snapMeta.title || '',
+          img: snapMeta.img || '',
+          city: snapMeta.city || '',
+          points: [point],
           minPrice: currentPrice,
           maxPrice: currentPrice,
           updatedAt: now,
@@ -1647,21 +1836,26 @@
       } else {
         const last = entry.points[entry.points.length - 1];
         if (!last || last.p !== currentPrice || now - last.t >= PRICE_SNAPSHOT_INTERVAL_MS) {
-          entry.points.push({ p: currentPrice, t: now });
+          entry.points.push(point);
           if (entry.points.length > MAX_PRICE_POINTS) {
             entry.points = entry.points.slice(-MAX_PRICE_POINTS);
           }
+        } else if (last) {
+          // Enrich latest point with rating/reviews if previously missing
+          if (snapMeta.rating !== null && last.r === undefined) last.r = snapMeta.rating;
+          if (snapMeta.reviewsCount !== null && last.rv === undefined) last.rv = snapMeta.reviewsCount;
         }
         const allPrices = entry.points.map((pt) => pt.p);
         entry.minPrice = Math.min(...allPrices);
         entry.maxPrice = Math.max(...allPrices);
-        entry.title = productTitle || entry.title || '';
+        entry.title = productTitle || snapMeta.title || entry.title || '';
+        if (snapMeta.img) entry.img = snapMeta.img;
+        if (snapMeta.city) entry.city = snapMeta.city;
         entry.updatedAt = now;
       }
 
       historyMap[productCode] = entry;
 
-      // Prune oldest products if exceeding limit
       const keys = Object.keys(historyMap);
       if (keys.length > MAX_TRACKED_PRODUCTS) {
         keys
@@ -1673,6 +1867,7 @@
       state.priceHistoryEntry = entry;
       chrome.storage.local.set({ [PRICE_HISTORY_KEY]: historyMap }, () => {
         updatePriceBadgeInProductBar(currentPrice);
+        if (state.priceModalOpen) renderPriceModalContent();
       });
     });
   }
@@ -1681,75 +1876,969 @@
     const bar = document.querySelector('.krp-product-bar');
     if (!bar) return;
     const priceBtn = bar.querySelector('.krp-pbar__price');
-    const popover = bar.querySelector('.krp-price-popover');
-    if (!priceBtn || !popover) return;
+    const verdictBtn = bar.querySelector('.krp-pbar__verdict');
+    if (!priceBtn) return;
 
     const entry = state.priceHistoryEntry;
     if (!entry || !Array.isArray(entry.points) || entry.points.length === 0) {
       priceBtn.hidden = true;
+      if (verdictBtn) verdictBtn.hidden = true;
       return;
     }
 
+    const stats = computePriceAnalytics(entry, currentPrice, 0);
     priceBtn.hidden = false;
     priceBtn.classList.remove('is-cheaper', 'is-pricier');
 
-    // Find last distinct prior price if available
-    const pts = entry.points;
-    let prevDistinct = null;
-    for (let i = pts.length - 2; i >= 0; i--) {
-      if (pts[i].p !== currentPrice) {
-        prevDistinct = pts[i];
-        break;
-      }
-    }
-
-    if (prevDistinct) {
-      const diff = currentPrice - prevDistinct.p;
-      const pct = Math.round((Math.abs(diff) / prevDistinct.p) * 100);
+    if (stats.prevDistinct) {
+      const diff = stats.diffFromPrev;
+      const pct = Math.round(Math.abs(stats.pctFromPrev));
       if (diff < 0) {
         priceBtn.classList.add('is-cheaper');
         priceBtn.textContent = `📉 −${formatTenge(Math.abs(diff))}${pct > 0 ? ` (−${pct}%)` : ''}`;
-        priceBtn.title = `Дешевле, чем было ${formatShortDate(prevDistinct.t)} (${formatTenge(prevDistinct.p)}). Нажмите для истории.`;
+        priceBtn.title = `Дешевле, чем ${formatShortDate(stats.prevDistinct.t)} (${formatTenge(stats.prevDistinct.p)}). Нажмите для графика и карточки.`;
       } else {
         priceBtn.classList.add('is-pricier');
         priceBtn.textContent = `📈 +${formatTenge(diff)}${pct > 0 ? ` (+${pct}%)` : ''}`;
-        priceBtn.title = `Дороже, чем было ${formatShortDate(prevDistinct.t)} (${formatTenge(prevDistinct.p)}). Нажмите для истории.`;
+        priceBtn.title = `Дороже, чем ${formatShortDate(stats.prevDistinct.t)} (${formatTenge(stats.prevDistinct.p)}). Нажмите для графика и карточки.`;
       }
-    } else if (pts.length > 1) {
-      priceBtn.textContent = '📊 Цена стабильна';
-      priceBtn.title = `Наблюдений: ${pts.length}. Нажмите для просмотра локальной истории.`;
+    } else if (stats.pts.length > 1) {
+      priceBtn.textContent = '📊 График цены';
+      priceBtn.title = `Наблюдений: ${stats.pts.length}. Нажмите для графика и карточки проверки цены.`;
     } else {
       priceBtn.textContent = '🏷️ Цена запомнена';
-      priceBtn.title = 'Цена сохранена локально в вашем браузере — при следующем визите покажем изменение.';
+      priceBtn.title = 'Цена сохранена локально — нажмите для графика и экспорта PNG-карточки.';
     }
 
-    // Populate mini popover
-    popover.hidden = !state.pricePopoverOpen;
-    popover.textContent = '';
+    if (verdictBtn) {
+      if (stats.verdict.shortBadge) {
+        verdictBtn.hidden = false;
+        verdictBtn.className = `krp-pbar__verdict is-${stats.verdict.tone}`;
+        verdictBtn.textContent = stats.verdict.shortBadge;
+      } else {
+        verdictBtn.hidden = true;
+      }
+    }
+  }
 
-    const head = document.createElement('div');
-    head.className = 'krp-price-popover__head';
-    head.textContent = 'Локальная история цены (в вашем браузере)';
-    popover.appendChild(head);
+  // --- Interactive SVG Step-Line Chart Builder ---
 
-    const summaryRow = document.createElement('div');
-    summaryRow.className = 'krp-price-popover__summary';
-    summaryRow.textContent = `Мин: ${formatTenge(entry.minPrice)}  •  Макс: ${formatTenge(entry.maxPrice)}`;
-    popover.appendChild(summaryRow);
+  function buildPriceSvgChart(stats) {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const wrap = document.createElement('div');
+    wrap.className = 'krp-chart-wrap';
+
+    const W = 640;
+    const H = 216;
+    const padL = 74;
+    const padR = 20;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('class', 'krp-chart-svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'График динамики цены');
+
+    const pts = stats.pts;
+    const prices = pts.map((pt) => pt.p);
+    let minY = Math.min(...prices);
+    let maxY = Math.max(...prices);
+    if (minY === maxY) {
+      const margin = Math.max(500, Math.round(minY * 0.08));
+      minY = Math.max(0, minY - margin);
+      maxY = maxY + margin;
+    } else {
+      const span = maxY - minY;
+      minY = Math.max(0, Math.floor(minY - span * 0.14));
+      maxY = Math.ceil(maxY + span * 0.14);
+    }
+
+    const yFor = (val) => padT + plotH - ((val - minY) / Math.max(1, maxY - minY)) * plotH;
+    const tMin = pts[0]?.t || 0;
+    const tMax = pts[pts.length - 1]?.t || tMin;
+    const xFor = (pt, idx) => {
+      if (pts.length === 1) return padL + plotW * 0.5;
+      if (tMax > tMin) return padL + ((pt.t - tMin) / (tMax - tMin)) * plotW;
+      return padL + (idx / (pts.length - 1)) * plotW;
+    };
+
+    // Gradient defs
+    const defs = document.createElementNS(SVG_NS, 'defs');
+    const grad = document.createElementNS(SVG_NS, 'linearGradient');
+    const gradId = `krpPriceGrad_${Date.now()}`;
+    grad.setAttribute('id', gradId);
+    grad.setAttribute('x1', '0');
+    grad.setAttribute('y1', '0');
+    grad.setAttribute('x2', '0');
+    grad.setAttribute('y2', '1');
+    const stop1 = document.createElementNS(SVG_NS, 'stop');
+    stop1.setAttribute('offset', '0%');
+    stop1.setAttribute('stop-color', '#2563eb');
+    stop1.setAttribute('stop-opacity', '0.26');
+    const stop2 = document.createElementNS(SVG_NS, 'stop');
+    stop2.setAttribute('offset', '100%');
+    stop2.setAttribute('stop-color', '#2563eb');
+    stop2.setAttribute('stop-opacity', '0.02');
+    grad.appendChild(stop1);
+    grad.appendChild(stop2);
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+
+    // Horizontal grid lines + Y labels (4 ticks)
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const val = minY + ((maxY - minY) * i) / ticks;
+      const y = yFor(val);
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('x1', String(padL));
+      line.setAttribute('x2', String(W - padR));
+      line.setAttribute('y1', y.toFixed(1));
+      line.setAttribute('y2', y.toFixed(1));
+      line.setAttribute('class', 'krp-chart-grid');
+      svg.appendChild(line);
+
+      const lbl = document.createElementNS(SVG_NS, 'text');
+      lbl.setAttribute('x', String(padL - 8));
+      lbl.setAttribute('y', (y + 4).toFixed(1));
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.setAttribute('class', 'krp-chart-axis');
+      lbl.textContent = formatTenge(val);
+      svg.appendChild(lbl);
+    }
+
+    const coords = pts.map((pt, idx) => ({
+      x: xFor(pt, idx),
+      y: yFor(pt.p),
+      pt,
+      idx,
+    }));
+
+    if (coords.length >= 2) {
+      // Stepped line (Market Pulse style: step-after)
+      let dLine = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+      for (let i = 1; i < coords.length; i++) {
+        dLine += ` H ${coords[i].x.toFixed(1)} V ${coords[i].y.toFixed(1)}`;
+      }
+      const baseLineY = (padT + plotH).toFixed(1);
+      const dArea = `${dLine} L ${coords[coords.length - 1].x.toFixed(1)} ${baseLineY} L ${coords[0].x.toFixed(1)} ${baseLineY} Z`;
+
+      const areaPath = document.createElementNS(SVG_NS, 'path');
+      areaPath.setAttribute('d', dArea);
+      areaPath.setAttribute('fill', `url(#${gradId})`);
+      svg.appendChild(areaPath);
+
+      const linePath = document.createElementNS(SVG_NS, 'path');
+      linePath.setAttribute('d', dLine);
+      linePath.setAttribute('fill', 'none');
+      linePath.setAttribute('class', 'krp-chart-line');
+      svg.appendChild(linePath);
+    } else if (coords.length === 1) {
+      const baseLine = document.createElementNS(SVG_NS, 'line');
+      baseLine.setAttribute('x1', String(padL));
+      baseLine.setAttribute('x2', String(W - padR));
+      baseLine.setAttribute('y1', coords[0].y.toFixed(1));
+      baseLine.setAttribute('y2', coords[0].y.toFixed(1));
+      baseLine.setAttribute('class', 'krp-chart-line krp-chart-line--dashed');
+      svg.appendChild(baseLine);
+    }
+
+    // X-axis labels (up to 4 evenly spaced)
+    const xLabelIdxs = coords.length <= 4
+      ? coords.map((_, i) => i)
+      : [0, Math.floor((coords.length - 1) * 0.33), Math.floor((coords.length - 1) * 0.66), coords.length - 1];
+    const seenX = new Set();
+    for (const idx of xLabelIdxs) {
+      if (seenX.has(idx)) continue;
+      seenX.add(idx);
+      const c = coords[idx];
+      const lbl = document.createElementNS(SVG_NS, 'text');
+      lbl.setAttribute('x', c.x.toFixed(1));
+      lbl.setAttribute('y', String(H - 8));
+      lbl.setAttribute('text-anchor', idx === 0 && coords.length > 1 ? 'start' : idx === coords.length - 1 && coords.length > 1 ? 'end' : 'middle');
+      lbl.setAttribute('class', 'krp-chart-axis');
+      lbl.textContent = formatAxisDate(c.pt.t);
+      svg.appendChild(lbl);
+    }
+
+    // Tooltip element
+    const tooltip = document.createElement('div');
+    tooltip.className = 'krp-chart-tooltip';
+    tooltip.hidden = true;
+
+    const minIdx = coords.findIndex((c) => c.pt === stats.minPoint);
+    const lastIdx = coords.length - 1;
+
+    // Interactive point dots & hover hit targets
+    for (const c of coords) {
+      const isMin = c.idx === minIdx && stats.uniqueCount >= 2;
+      const isLast = c.idx === lastIdx;
+
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('cx', c.x.toFixed(1));
+      dot.setAttribute('cy', c.y.toFixed(1));
+      dot.setAttribute('r', isLast || isMin ? '5' : '3.2');
+      dot.setAttribute(
+        'class',
+        isMin
+          ? 'krp-chart-dot krp-chart-dot--min'
+          : isLast
+            ? 'krp-chart-dot krp-chart-dot--latest'
+            : 'krp-chart-dot'
+      );
+      svg.appendChild(dot);
+
+      const hit = document.createElementNS(SVG_NS, 'circle');
+      hit.setAttribute('cx', c.x.toFixed(1));
+      hit.setAttribute('cy', c.y.toFixed(1));
+      hit.setAttribute('r', '14');
+      hit.setAttribute('fill', 'transparent');
+      hit.style.cursor = 'pointer';
+
+      const showTip = () => {
+        tooltip.hidden = false;
+        tooltip.textContent = '';
+
+        const dateEl = document.createElement('div');
+        dateEl.className = 'krp-chart-tooltip__date';
+        dateEl.textContent = formatFullDateRu(c.pt.t);
+        tooltip.appendChild(dateEl);
+
+        const priceLine = document.createElement('div');
+        priceLine.className = 'krp-chart-tooltip__price';
+        priceLine.textContent = `Цена: ${formatTenge(c.pt.p)}`;
+        tooltip.appendChild(priceLine);
+
+        if (typeof c.pt.r === 'number') {
+          const rLine = document.createElement('div');
+          rLine.textContent = `Рейтинг: ★ ${c.pt.r.toFixed(1)}`;
+          tooltip.appendChild(rLine);
+        }
+        if (typeof c.pt.rv === 'number') {
+          const rvLine = document.createElement('div');
+          rvLine.textContent = `Отзывы: ${c.pt.rv.toLocaleString('ru-RU')}`;
+          tooltip.appendChild(rvLine);
+        }
+
+        const pctX = (c.x / W) * 100;
+        const pctY = (c.y / H) * 100;
+        tooltip.style.left = `${Math.max(14, Math.min(82, pctX))}%`;
+        tooltip.style.top = `${Math.max(8, pctY - 12)}%`;
+      };
+
+      hit.addEventListener('mouseenter', showTip);
+      hit.addEventListener('click', showTip);
+      svg.appendChild(hit);
+    }
+
+    svg.addEventListener('mouseleave', () => {
+      tooltip.hidden = true;
+    });
+
+    wrap.appendChild(svg);
+    wrap.appendChild(tooltip);
+
+    if (coords.length === 1) {
+      const hint = document.createElement('div');
+      hint.className = 'krp-chart-hint';
+      hint.textContent = '1 точка в истории · Листайте каталог или возвращайтесь к товару позже — линия построится автоматически.';
+      wrap.appendChild(hint);
+    }
+
+    return wrap;
+  }
+
+  // --- Shareable PNG Price Card Generator (100% Local Canvas, CORS-safe) ---
+
+  function loadCorsSafeImage(url) {
+    return new Promise((resolve) => {
+      if (!isSafeHttpUrl(url)) {
+        resolve(null);
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => resolve(null), 3200);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(img.naturalWidth > 0 ? img : null);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  }
+
+  function canvasRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth, maxLines = 3) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = w;
+        if (lines.length >= maxLines - 1) break;
+      }
+    }
+    if (current && lines.length < maxLines) lines.push(current);
+    if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+      lines[maxLines - 1] = `${lines[maxLines - 1].replace(/[.,;:\s]+$/, '')}…`;
+    }
+    return lines;
+  }
+
+  async function renderShareCardBlob(entry, stats) {
+    const W = 900;
+    const H = 1040;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // Outer background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#f3f6fb');
+    bgGrad.addColorStop(1, '#e8eef7');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Main white card
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.10)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 12;
+    canvasRoundRect(ctx, 44, 44, W - 88, H - 88, 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+
+    canvasRoundRect(ctx, 44, 44, W - 88, H - 88, 28);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const cx = 92;
+    const cw = W - 184;
+
+    // Header: Kaspi Plus brand + Verdict badge
+    canvasRoundRect(ctx, cx, 88, 42, 42, 11);
+    ctx.fillStyle = '#f14635';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('K+', cx + 21, 117);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Kaspi Plus', cx + 56, 108);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 17px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Локальная проверка цены на Kaspi.kz', cx + 56, 132);
+
+    // Verdict Pill top-right
+    const toneColors = {
+      great: { bg: '#e6f9ef', border: '#9ce2be', text: '#0f7a44' },
+      good: { bg: '#e9f4fe', border: '#a8d5f7', text: '#0369a1' },
+      wait: { bg: '#fff4e0', border: '#f7d288', text: '#b45309' },
+      neutral: { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569' },
+    };
+    const tc = toneColors[stats.verdict.tone] || toneColors.neutral;
+    const badgeLabel = `${stats.verdict.icon} ${stats.verdict.title}`;
+    ctx.font = 'bold 18px "Segoe UI", Arial, sans-serif';
+    const bw = Math.min(310, ctx.measureText(badgeLabel).width + 32);
+    const bx = W - 92 - bw;
+    canvasRoundRect(ctx, bx, 88, bw, 40, 12);
+    ctx.fillStyle = tc.bg;
+    ctx.fill();
+    ctx.strokeStyle = tc.border;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = tc.text;
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeLabel, bx + bw / 2, 114);
+    ctx.textAlign = 'left';
+
+    // Big hero delta / price headline
+    let heroMain = formatTenge(stats.effectivePrice);
+    let heroSub = `Текущая цена · ${entry.city || 'Kaspi.kz'}`;
+    let heroColor = '#0f172a';
+
+    if (stats.uniqueCount >= 2 && stats.diffFromMin > 0) {
+      heroMain = `+${stats.pctFromMin}%`;
+      heroSub = `выше зафиксированного минимума (+${formatTenge(stats.diffFromMin)})`;
+      heroColor = stats.verdict.tone === 'wait' ? '#d97706' : '#0369a1';
+    } else if (stats.uniqueCount >= 2 && stats.diffFromMin <= 0) {
+      heroMain = 'Минимум!';
+      heroSub = `Ниже максимума на ${formatTenge(stats.maxPoint.p - stats.effectivePrice)}`;
+      heroColor = '#10b981';
+    }
+
+    ctx.fillStyle = heroColor;
+    ctx.font = '800 68px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(heroMain, cx, 232);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(heroSub, cx, 268);
+
+    // Product info row (photo + title)
+    const prodY = 304;
+    canvasRoundRect(ctx, cx, prodY, cw, 162, 18);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Product thumbnail
+    const thumbX = cx + 18;
+    const thumbY = prodY + 18;
+    const thumbS = 126;
+    canvasRoundRect(ctx, thumbX, thumbY, thumbS, thumbS, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.stroke();
+
+    const loadedImg = await loadCorsSafeImage(entry.img || '');
+    if (loadedImg) {
+      const scale = Math.min((thumbS - 16) / loadedImg.naturalWidth, (thumbS - 16) / loadedImg.naturalHeight);
+      const dw = loadedImg.naturalWidth * scale;
+      const dh = loadedImg.naturalHeight * scale;
+      ctx.drawImage(loadedImg, thumbX + (thumbS - dw) / 2, thumbY + (thumbS - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 42px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🛍️', thumbX + thumbS / 2, thumbY + thumbS / 2 + 15);
+      ctx.textAlign = 'left';
+    }
+
+    // Product title & rating
+    const textX = thumbX + thumbS + 24;
+    const textW = cw - (textX - cx) - 20;
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+    const titleLines = wrapCanvasText(ctx, entry.title || 'Товар на Kaspi.kz', textW, 3);
+    titleLines.forEach((line, i) => {
+      ctx.fillText(line, textX, prodY + 48 + i * 31);
+    });
+
+    if (stats.latestRating !== null || stats.latestReviews !== null) {
+      const metaParts = [];
+      if (stats.latestRating !== null) metaParts.push(`★ ${stats.latestRating.toFixed(1)}`);
+      if (stats.latestReviews !== null) metaParts.push(`${stats.latestReviews.toLocaleString('ru-RU')} отзывов`);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(metaParts.join('  •  '), textX, prodY + 144);
+    }
+
+    // 3 KPI boxes
+    const kpiY = 492;
+    const kpiGap = 16;
+    const kpiW = (cw - kpiGap * 2) / 3;
+    const kpiH = 114;
+    const kpis = [
+      { label: 'СЕЙЧАС', value: formatTenge(stats.effectivePrice), sub: formatFullDateRu(stats.lastDate), highlight: false },
+      { label: 'МИН. ЗА ПЕРИОД', value: formatTenge(stats.minPoint.p), sub: formatFullDateRu(stats.minPoint.t), highlight: true },
+      { label: 'ОБЫЧНО (МЕДИАНА)', value: formatTenge(stats.medianPrice), sub: `Наблюдений: ${stats.pts.length}`, highlight: false },
+    ];
+    kpis.forEach((k, idx) => {
+      const kx = cx + idx * (kpiW + kpiGap);
+      canvasRoundRect(ctx, kx, kpiY, kpiW, kpiH, 16);
+      ctx.fillStyle = k.highlight ? '#ecfdf5' : '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = k.highlight ? '#a7f3d0' : '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = k.highlight ? '#047857' : '#64748b';
+      ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(k.label, kx + 18, kpiY + 30);
+
+      ctx.fillStyle = k.highlight ? '#065f46' : '#0f172a';
+      ctx.font = '800 28px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(k.value, kx + 18, kpiY + 68);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 14px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(k.sub, kx + 18, kpiY + 95);
+    });
+
+    // Mini step chart box
+    const chartBoxY = 632;
+    const chartBoxH = 224;
+    canvasRoundRect(ctx, cx, chartBoxY, cw, chartBoxH, 18);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 17px "Segoe UI", Arial, sans-serif';
+    const periodLabel = state.pricePeriodDays === 30 ? '30 дней' : state.pricePeriodDays === 90 ? '90 дней' : 'всё время';
+    ctx.fillText(`Динамика цены (${periodLabel})`, cx + 22, chartBoxY + 34);
+
+    const pLeft = cx + 24;
+    const pRight = cx + cw - 24;
+    const pTop = chartBoxY + 56;
+    const pBottom = chartBoxY + chartBoxH - 28;
+    const pts = stats.pts;
+    const pVals = pts.map((pt) => pt.p);
+    let cMin = Math.min(...pVals);
+    let cMax = Math.max(...pVals);
+    if (cMin === cMax) {
+      const m = Math.max(500, Math.round(cMin * 0.08));
+      cMin = Math.max(0, cMin - m);
+      cMax += m;
+    }
+    const cyFor = (v) => pBottom - ((v - cMin) / Math.max(1, cMax - cMin)) * (pBottom - pTop);
+    const t0 = pts[0]?.t || 0;
+    const t1 = pts[pts.length - 1]?.t || t0;
+    const cxFor = (pt, i) => pts.length === 1
+      ? (pLeft + pRight) / 2
+      : t1 > t0
+        ? pLeft + ((pt.t - t0) / (t1 - t0)) * (pRight - pLeft)
+        : pLeft + (i / (pts.length - 1)) * (pRight - pLeft);
+
+    // Subtle chart grid
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 2; g++) {
+      const gy = pTop + ((pBottom - pTop) * g) / 2;
+      ctx.beginPath();
+      ctx.moveTo(pLeft, gy);
+      ctx.lineTo(pRight, gy);
+      ctx.stroke();
+    }
+
+    const cPts = pts.map((pt, i) => ({ x: cxFor(pt, i), y: cyFor(pt.p), pt, i }));
+    if (cPts.length >= 2) {
+      ctx.beginPath();
+      ctx.moveTo(cPts[0].x, cPts[0].y);
+      for (let i = 1; i < cPts.length; i++) {
+        ctx.lineTo(cPts[i].x, cPts[i - 1].y);
+        ctx.lineTo(cPts[i].x, cPts[i].y);
+      }
+      ctx.lineTo(cPts[cPts.length - 1].x, pBottom);
+      ctx.lineTo(cPts[0].x, pBottom);
+      ctx.closePath();
+      const areaG = ctx.createLinearGradient(0, pTop, 0, pBottom);
+      areaG.addColorStop(0, 'rgba(37, 99, 235, 0.22)');
+      areaG.addColorStop(1, 'rgba(37, 99, 235, 0.01)');
+      ctx.fillStyle = areaG;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cPts[0].x, cPts[0].y);
+      for (let i = 1; i < cPts.length; i++) {
+        ctx.lineTo(cPts[i].x, cPts[i - 1].y);
+        ctx.lineTo(cPts[i].x, cPts[i].y);
+      }
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else if (cPts.length === 1) {
+      ctx.beginPath();
+      ctx.setLineDash([8, 6]);
+      ctx.moveTo(pLeft, cPts[0].y);
+      ctx.lineTo(pRight, cPts[0].y);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Min & latest markers on canvas
+    const cMinIdx = cPts.findIndex((c) => c.pt === stats.minPoint);
+    if (cMinIdx >= 0 && stats.uniqueCount >= 2) {
+      ctx.beginPath();
+      ctx.arc(cPts[cMinIdx].x, cPts[cMinIdx].y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    const cLast = cPts[cPts.length - 1];
+    if (cLast) {
+      ctx.beginPath();
+      ctx.arc(cLast.x, cLast.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#f14635';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Footer
+    const footY = 894;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, footY);
+    ctx.lineTo(cx + cw, footY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 16px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Данные: ${entry.city || 'Kaspi.kz'} · обновлено ${formatFullDateRu(Date.now())}`, cx, footY + 34);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '600 16px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Kaspi Plus · github.com/nedostupen/kaspi-plus · @the_nedostup', cx, footY + 62);
+
+    return new Promise((resolve) => {
+      try {
+        canvas.toBlob((blob) => resolve(blob || null), 'image/png');
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  // --- Rich Price Analytics Modal ---
+
+  let priceModalRoot = null;
+
+  function closePriceModal() {
+    state.priceModalOpen = false;
+    if (priceModalRoot) {
+      priceModalRoot.hidden = true;
+    }
+    document.documentElement?.classList?.remove('krp-price-modal-open');
+  }
+
+  function openPriceModal() {
+    if (!state.priceHistoryEntry) return;
+    state.priceModalOpen = true;
+    ensurePriceModal();
+    renderPriceModalContent();
+    priceModalRoot.hidden = false;
+    document.documentElement?.classList?.add('krp-price-modal-open');
+  }
+
+  function ensurePriceModal() {
+    if (priceModalRoot) return;
+    const root = document.createElement('div');
+    root.className = 'krp-price-modal';
+    root.hidden = true;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'История и динамика цены');
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'krp-price-modal__backdrop';
+    backdrop.addEventListener('click', closePriceModal);
+
+    const dialog = document.createElement('div');
+    dialog.className = 'krp-price-modal__dialog';
+
+    root.appendChild(backdrop);
+    root.appendChild(dialog);
+    document.body.appendChild(root);
+    priceModalRoot = root;
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.priceModalOpen) {
+        closePriceModal();
+      }
+    });
+  }
+
+  function renderPriceModalContent() {
+    if (!priceModalRoot || !state.priceHistoryEntry) return;
+    const dialog = priceModalRoot.querySelector('.krp-price-modal__dialog');
+    if (!dialog) return;
+
+    const entry = state.priceHistoryEntry;
+    const currentPrice = state.priceCurrentValue || entry.points[entry.points.length - 1]?.p || 0;
+    const stats = computePriceAnalytics(entry, currentPrice, state.pricePeriodDays);
+
+    dialog.textContent = '';
+
+    // 1. Header
+    const header = document.createElement('div');
+    header.className = 'krp-pm__header';
+    const headText = document.createElement('div');
+    headText.className = 'krp-pm__head-text';
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'krp-pm__title';
+    titleEl.textContent = entry.title || 'История цены товара';
+    const subEl = document.createElement('div');
+    subEl.className = 'krp-pm__subtitle';
+    const subParts = [];
+    if (entry.city) subParts.push(entry.city);
+    subParts.push(`Локальных записей: ${stats.allCount}`);
+    subParts.push(`обновлено ${formatFullDateRu(stats.lastDate)}`);
+    subEl.textContent = subParts.join(' · ');
+    headText.appendChild(titleEl);
+    headText.appendChild(subEl);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'krp-pm__close';
+    closeBtn.setAttribute('aria-label', 'Закрыть');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', closePriceModal);
+
+    header.appendChild(headText);
+    header.appendChild(closeBtn);
+    dialog.appendChild(header);
+
+    // 2. Verdict banner
+    const verdictBox = document.createElement('div');
+    verdictBox.className = `krp-pm__verdict is-${stats.verdict.tone}`;
+    const vTitle = document.createElement('div');
+    vTitle.className = 'krp-pm__verdict-title';
+    vTitle.textContent = `${stats.verdict.icon} ${stats.verdict.title}`;
+    const vDesc = document.createElement('div');
+    vDesc.className = 'krp-pm__verdict-desc';
+    vDesc.textContent = stats.verdict.desc;
+    verdictBox.appendChild(vTitle);
+    verdictBox.appendChild(vDesc);
+    dialog.appendChild(verdictBox);
+
+    // 3. 3 KPI Cards (Сейчас / Мин. за период / Обычно - медиана)
+    const kpiGrid = document.createElement('div');
+    kpiGrid.className = 'krp-pm__kpis';
+
+    const kpiNow = document.createElement('div');
+    kpiNow.className = 'krp-pm__kpi';
+    const kpiNowLabel = document.createElement('div');
+    kpiNowLabel.className = 'krp-pm__kpi-label';
+    kpiNowLabel.textContent = 'СЕЙЧАС';
+    const kpiNowVal = document.createElement('div');
+    kpiNowVal.className = 'krp-pm__kpi-val';
+    kpiNowVal.textContent = formatTenge(stats.effectivePrice);
+    kpiNow.appendChild(kpiNowLabel);
+    kpiNow.appendChild(kpiNowVal);
+    if (stats.uniqueCount >= 2 && stats.diffFromMin > 0) {
+      const pill = document.createElement('span');
+      pill.className = 'krp-pm__kpi-pill is-warn';
+      pill.textContent = `▲ +${stats.pctFromMin}% от минимума`;
+      kpiNow.appendChild(pill);
+    } else if (stats.prevDistinct && stats.diffFromPrev < 0) {
+      const pill = document.createElement('span');
+      pill.className = 'krp-pm__kpi-pill is-good';
+      pill.textContent = `▼ ${Math.abs(stats.pctFromPrev)}% (упала)`;
+      kpiNow.appendChild(pill);
+    } else {
+      const sub = document.createElement('div');
+      sub.className = 'krp-pm__kpi-sub';
+      sub.textContent = formatFullDateRu(stats.lastDate);
+      kpiNow.appendChild(sub);
+    }
+
+    const kpiMin = document.createElement('div');
+    kpiMin.className = 'krp-pm__kpi krp-pm__kpi--min';
+    const kpiMinLabel = document.createElement('div');
+    kpiMinLabel.className = 'krp-pm__kpi-label';
+    kpiMinLabel.textContent = state.pricePeriodDays ? `МИН. ЗА ${state.pricePeriodDays} ДНЕЙ` : 'МИН. ЗА ВСЁ ВРЕМЯ';
+    const kpiMinVal = document.createElement('div');
+    kpiMinVal.className = 'krp-pm__kpi-val';
+    kpiMinVal.textContent = formatTenge(stats.minPoint.p);
+    const kpiMinSub = document.createElement('div');
+    kpiMinSub.className = 'krp-pm__kpi-sub';
+    kpiMinSub.textContent = formatFullDateRu(stats.minPoint.t);
+    kpiMin.appendChild(kpiMinLabel);
+    kpiMin.appendChild(kpiMinVal);
+    kpiMin.appendChild(kpiMinSub);
+
+    const kpiMed = document.createElement('div');
+    kpiMed.className = 'krp-pm__kpi';
+    const kpiMedLabel = document.createElement('div');
+    kpiMedLabel.className = 'krp-pm__kpi-label';
+    kpiMedLabel.textContent = 'ОБЫЧНО (МЕДИАНА)';
+    const kpiMedVal = document.createElement('div');
+    kpiMedVal.className = 'krp-pm__kpi-val';
+    kpiMedVal.textContent = formatTenge(stats.medianPrice);
+    const kpiMedSub = document.createElement('div');
+    kpiMedSub.className = 'krp-pm__kpi-sub';
+    kpiMedSub.textContent = `Макс: ${formatTenge(stats.maxPoint.p)}`;
+    kpiMed.appendChild(kpiMedLabel);
+    kpiMed.appendChild(kpiMedVal);
+    kpiMed.appendChild(kpiMedSub);
+
+    kpiGrid.appendChild(kpiNow);
+    kpiGrid.appendChild(kpiMin);
+    kpiGrid.appendChild(kpiMed);
+    dialog.appendChild(kpiGrid);
+
+    // 4. Period switcher tabs
+    const periodRow = document.createElement('div');
+    periodRow.className = 'krp-pm__periods';
+    for (const [days, label] of [[30, '30 дней'], [90, '90 дней'], [0, 'Всё время']]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `krp-pm__period-btn${state.pricePeriodDays === days ? ' is-active' : ''}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        state.pricePeriodDays = days;
+        renderPriceModalContent();
+      });
+      periodRow.appendChild(btn);
+    }
+    const localNote = document.createElement('span');
+    localNote.className = 'krp-pm__local-note';
+    localNote.textContent = 'Локальные данные вашего браузера (без серверов)';
+    periodRow.appendChild(localNote);
+    dialog.appendChild(periodRow);
+
+    // 5. Interactive SVG Step Chart
+    dialog.appendChild(buildPriceSvgChart(stats));
+
+    // 6. Rating & Reviews snapshot bar (if recorded)
+    if (stats.latestRating !== null || stats.latestReviews !== null) {
+      const revRow = document.createElement('div');
+      revRow.className = 'krp-pm__stats-row';
+      if (stats.latestRating !== null) {
+        const s = document.createElement('span');
+        s.textContent = `★ Рейтинг: ${stats.latestRating.toFixed(1)}`;
+        revRow.appendChild(s);
+      }
+      if (stats.latestReviews !== null) {
+        const s = document.createElement('span');
+        const deltaTxt = stats.reviewsDelta !== null && stats.reviewsDelta !== 0
+          ? ` (${stats.reviewsDelta > 0 ? '+' : ''}${stats.reviewsDelta} за период)`
+          : '';
+        s.textContent = `💬 Отзывы: ${stats.latestReviews.toLocaleString('ru-RU')}${deltaTxt}`;
+        revRow.appendChild(s);
+      }
+      dialog.appendChild(revRow);
+    }
+
+    // 7. Share Price Check Card Bar (Download PNG / Copy Image / Telegram)
+    const shareBar = document.createElement('div');
+    shareBar.className = 'krp-pm__share';
+
+    const shareInfo = document.createElement('div');
+    shareInfo.className = 'krp-pm__share-info';
+    const shareTitle = document.createElement('strong');
+    shareTitle.textContent = 'Поделиться карточкой цены';
+    const shareSub = document.createElement('span');
+    shareSub.textContent = 'Красивая PNG-карточка для друзей и чатов — генерируется локально';
+    shareInfo.appendChild(shareTitle);
+    shareInfo.appendChild(shareSub);
+
+    const shareActions = document.createElement('div');
+    shareActions.className = 'krp-pm__share-actions';
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'krp-pm__btn krp-pm__btn--primary';
+    dlBtn.textContent = '🖼 Скачать PNG';
+    dlBtn.addEventListener('click', async () => {
+      dlBtn.disabled = true;
+      dlBtn.textContent = 'Готовим PNG…';
+      const blob = await renderShareCardBlob(entry, stats);
+      dlBtn.disabled = false;
+      if (!blob) {
+        dlBtn.textContent = 'Ошибка PNG';
+        setTimeout(() => { dlBtn.textContent = '🖼 Скачать PNG'; }, 1800);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kaspi-price-${state.productCode || 'card'}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      dlBtn.textContent = '✓ Скачано';
+      setTimeout(() => { dlBtn.textContent = '🖼 Скачать PNG'; }, 1800);
+    });
+
+    const copyImgBtn = document.createElement('button');
+    copyImgBtn.type = 'button';
+    copyImgBtn.className = 'krp-pm__btn';
+    copyImgBtn.textContent = '📋 Копировать';
+    copyImgBtn.title = 'Скопировать PNG-карточку в буфер обмена (Ctrl+V в Telegram/WhatsApp)';
+    copyImgBtn.addEventListener('click', async () => {
+      copyImgBtn.disabled = true;
+      copyImgBtn.textContent = 'Копируем…';
+      const blob = await renderShareCardBlob(entry, stats);
+      copyImgBtn.disabled = false;
+      try {
+        if (blob && navigator.clipboard && typeof window.ClipboardItem === 'function') {
+          await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+          copyImgBtn.textContent = '✓ Скопировано';
+        } else {
+          copyImgBtn.textContent = 'Скачайте PNG';
+        }
+      } catch {
+        copyImgBtn.textContent = 'Скачайте PNG';
+      }
+      setTimeout(() => { copyImgBtn.textContent = '📋 Копировать'; }, 1900);
+    });
+
+    const tgBtn = document.createElement('button');
+    tgBtn.type = 'button';
+    tgBtn.className = 'krp-pm__btn';
+    tgBtn.textContent = '✈️ Telegram';
+    tgBtn.addEventListener('click', () => {
+      const cleanUrl = buildCleanProductUrl();
+      const summaryLines = [
+        `${entry.title || 'Товар на Kaspi.kz'}`,
+        `Цена сейчас: ${formatTenge(stats.effectivePrice)}`,
+      ];
+      if (stats.uniqueCount >= 2) {
+        summaryLines.push(`Минимум: ${formatTenge(stats.minPoint.p)} (${formatFullDateRu(stats.minPoint.t)}) · Медиана: ${formatTenge(stats.medianPrice)}`);
+      }
+      const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(cleanUrl)}&text=${encodeURIComponent(summaryLines.join('\n'))}`;
+      window.open(tgUrl, '_blank', 'noopener,noreferrer');
+    });
+
+    shareActions.appendChild(dlBtn);
+    shareActions.appendChild(copyImgBtn);
+    shareActions.appendChild(tgBtn);
+
+    shareBar.appendChild(shareInfo);
+    shareBar.appendChild(shareActions);
+    dialog.appendChild(shareBar);
+
+    // 8. Recent observations list (collapsible details)
+    const details = document.createElement('details');
+    details.className = 'krp-pm__history-details';
+    const summaryEl = document.createElement('summary');
+    summaryEl.textContent = `Журнал наблюдений (${stats.pts.length})`;
+    details.appendChild(summaryEl);
 
     const list = document.createElement('ul');
     list.className = 'krp-price-popover__list';
-    for (const pt of pts.slice(-8).reverse()) {
+    for (const pt of stats.pts.slice(-12).reverse()) {
       const li = document.createElement('li');
-      const dateSpan = document.createElement('span');
-      dateSpan.textContent = formatShortDate(pt.t);
-      const valSpan = document.createElement('strong');
-      valSpan.textContent = formatTenge(pt.p);
-      li.appendChild(dateSpan);
-      li.appendChild(valSpan);
+      const dSpan = document.createElement('span');
+      dSpan.textContent = formatFullDateRu(pt.t);
+      const vSpan = document.createElement('strong');
+      vSpan.textContent = formatTenge(pt.p);
+      li.appendChild(dSpan);
+      li.appendChild(vSpan);
       list.appendChild(li);
     }
-    popover.appendChild(list);
+    details.appendChild(list);
+    dialog.appendChild(details);
   }
 
   function jumpToReviewsSection(openPictureMode = false) {
@@ -1817,13 +2906,13 @@
         const skuBtn = document.createElement('button');
         skuBtn.type = 'button';
         skuBtn.className = 'krp-pbar__btn krp-pbar__sku';
-        skuBtn.textContent = `📋 Код: ${productCode}`;
-        skuBtn.title = 'Скопировать код товара';
+        skuBtn.textContent = `📋 ${productCode}`;
+        skuBtn.title = `Скопировать код товара: ${productCode}`;
         skuBtn.addEventListener('click', () => {
           navigator.clipboard?.writeText(productCode).then(() => {
-            skuBtn.textContent = '✓ Код скопирован';
+            skuBtn.textContent = '✓ Скопирован';
             setTimeout(() => {
-              skuBtn.textContent = `📋 Код: ${productCode}`;
+              skuBtn.textContent = `📋 ${productCode}`;
             }, 1400);
           }).catch(() => {});
         });
@@ -1837,7 +2926,7 @@
       linkBtn.title = 'Скопировать короткую ссылку на товар без лишних параметров';
       linkBtn.addEventListener('click', () => {
         navigator.clipboard?.writeText(buildCleanProductUrl()).then(() => {
-          linkBtn.textContent = '✓ Ссылка скопирована';
+          linkBtn.textContent = '✓ Скопирована';
           setTimeout(() => {
             linkBtn.textContent = '🔗 Чистая ссылка';
           }, 1400);
@@ -1860,16 +2949,18 @@
       priceBtn.className = 'krp-pbar__btn krp-pbar__price';
       priceBtn.hidden = true;
       priceBtn.addEventListener('click', () => {
-        state.pricePopoverOpen = !state.pricePopoverOpen;
-        const pop = bar.querySelector('.krp-price-popover');
-        if (pop) pop.hidden = !state.pricePopoverOpen;
+        openPriceModal();
       });
       bar.appendChild(priceBtn);
 
-      const popover = document.createElement('div');
-      popover.className = 'krp-price-popover';
-      popover.hidden = true;
-      bar.appendChild(popover);
+      const verdictBtn = document.createElement('button');
+      verdictBtn.type = 'button';
+      verdictBtn.className = 'krp-pbar__verdict';
+      verdictBtn.hidden = true;
+      verdictBtn.addEventListener('click', () => {
+        openPriceModal();
+      });
+      bar.appendChild(verdictBtn);
 
       if (anchor.afterEl && anchor.afterEl.nextSibling) {
         anchor.parent.insertBefore(bar, anchor.afterEl.nextSibling);
