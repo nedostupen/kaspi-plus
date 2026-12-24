@@ -2,10 +2,10 @@
   "manifest_version": 3,
   "minimum_chrome_version": "111",
   "name": "Kaspi Plus — Фото отзывов, Тёмная тема и Инструменты",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "author": "nedostupen (@the_nedostup)",
   "homepage_url": "https://github.com/nedostupen/kaspi-plus",
-  "description": "Фото и магазин в отзывах, тёмная тема и кастомные фоны, своя вилка цены «от — до», фильтры без прыжка наверх и сортировка по умолчанию для Kaspi.kz.",
+  "description": "Фото и магазин в отзывах, локальный график цен 30/90д и PNG-карточка, своя вилка цены «от — до», фильтры без прыжка наверх, сортировка и кастомная тёмная тема для Kaspi.kz.",
   "permissions": [
     "storage"
   ],
