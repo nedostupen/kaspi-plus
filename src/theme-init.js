@@ -534,7 +534,7 @@
     if (!document.body) return;
 
     const topbarLogos = document.querySelectorAll(
-      'a.topbar__logo img, [data-test-id="kaspi-logo"] img, .header__logo img, a.search-bar__logo img'
+      'a.topbar__logo img, [data-test-id="kaspi-logo"] img, .header__logo img, a.search-bar__logo img, img[src*="ks-logo"]'
     );
     for (const img of topbarLogos) {
       applySvgImageTheme(img, isDark, '/img/Logo.svg', recolorSvgTextToLight, true);
@@ -577,9 +577,7 @@
     }
     if (!settings.showHeaderThemeBtn) return;
 
-    const inlineTarget =
-      document.querySelector('.header__inner') ||
-      document.querySelector('.d-layout__container');
+    const inlineTarget = document.querySelector('.header__inner');
 
     const useFloating = !inlineTarget;
     const mountTarget = inlineTarget || document.body;
@@ -620,7 +618,7 @@
     for (const card of cards) {
       if (card.querySelector('.krp-catalog-quick__btn')) continue;
       const ratingRow = card.querySelector('.item-card__rating');
-      const link = card.querySelector('a.item-card__name-link[href*="/shop/p/"]');
+      const link = card.querySelector('a.item-card__name-link[href*="/p/"]');
       if (!link) continue;
 
       // Only show "📷 Фото" on cards that actually have a rating/reviews row (or fallback to info if no rating exists in mock)
@@ -726,15 +724,29 @@
     const obs = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.target && m.target.classList && m.target.classList.contains('krp-catalog-quick')) continue;
-        for (const node of m.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          if (typeof node.className === 'string' && /\bkrp-/.test(node.className)) continue;
-          if (
-            node.matches?.('.header, .header__inner, .topbar, .d-layout, .d-layout__container, .main-screen-index__kaspi, .services-card, .item-card, .item-cards-grid, .search-result') ||
-            node.querySelector?.('.header__inner, .topbar__logo, [data-test-id="kaspi-logo"], .header__logo, .main-screen-index__kaspi, .services-card__image, .item-card')
-          ) {
-            scheduleUiSync();
-            return;
+        if (m.removedNodes) {
+          for (const node of m.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (
+              node.matches?.('.krp-theme-toggle, .krp-catalog-quick__btn') ||
+              node.querySelector?.('.krp-theme-toggle, .krp-catalog-quick__btn')
+            ) {
+              scheduleUiSync();
+              return;
+            }
+          }
+        }
+        if (m.addedNodes) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (typeof node.className === 'string' && /\bkrp-/.test(node.className)) continue;
+            if (
+              node.matches?.('.header, .header__inner, .topbar, .topbar__wrapper, .d-layout, .d-layout__container, .main-screen-index__kaspi, .services-card, .item-card, .item-cards-grid, .search-result, img[src*="ks-logo"]') ||
+              node.querySelector?.('.header__inner, .topbar__logo, [data-test-id="kaspi-logo"], .header__logo, img[src*="ks-logo"], .main-screen-index__kaspi, .services-card__image, .item-card')
+            ) {
+              scheduleUiSync();
+              return;
+            }
           }
         }
       }

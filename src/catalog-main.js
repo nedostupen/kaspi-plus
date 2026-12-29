@@ -324,7 +324,7 @@
   }
 
   function extractFromBackendObject() {
-    const result = { q: '', requestId: '', categoryCode: '', zone: '', total: null, pages: null };
+    const result = { q: '', requestId: '', categoryCode: '', zone: '', cityId: '', total: null, pages: null };
     const root = window.BACKEND;
     if (!root || typeof root !== 'object') return result;
 
@@ -351,6 +351,9 @@
           }
           if (!result.zone && (k === 'zoneId' || k === 'zone') && /^Magnum_ZONE/i.test(v)) {
             result.zone = v;
+          }
+          if (!result.cityId && (k === 'cityId' || k === 'cityCode') && /^\d{6,12}$/.test(v)) {
+            result.cityId = v;
           }
         } else if (typeof v === 'number') {
           if (result.total === null && (k === 'total' || k === 'totalCount') && v >= 0) {
@@ -408,7 +411,9 @@
     const text = urlParams.has('text') ? (urlParams.get('text') || '') : (catalogCtx.text || '');
     const sort = urlParams.get('sort') || catalogCtx.sort || 'relevance';
     const requestId = catalogCtx.requestId || backend.requestId || scripts.requestId || '';
-    const city = detectCityCode();
+    const city = (catalogCtx.city && /^\d+$/.test(catalogCtx.city))
+      ? catalogCtx.city
+      : (backend.cityId || detectCityCode());
 
     return {
       q,

@@ -67,6 +67,7 @@
           defaultSort: settings.defaultSort,
           lastChosenSort: settings.lastChosenSort,
           catalogTools: settings.catalogTools,
+          productTools: settings.productTools,
         })
       );
     } catch {
@@ -526,7 +527,7 @@
     for (const block of blocks) {
       const title = block.querySelector('.filters__filter-title');
       const txt = (title?.textContent || '').trim();
-      if (/^(Цена|Бағасы|Баға)$/i.test(txt)) {
+      if (/^(Цена|Бағасы|Баға|Price)(?:\s*,?\s*[₸т])?$/i.test(txt)) {
         return block;
       }
     }
@@ -1660,15 +1661,29 @@
 
     const obs = new MutationObserver((mutations) => {
       for (const m of mutations) {
-        for (const node of m.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          if (typeof node.className === 'string' && /\bkrp-/.test(node.className)) continue;
-          if (
-            node.matches?.('.filters, .filters__filter, .search-result, .search-result__sorting, .item-cards-grid, .item-card') ||
-            node.querySelector?.('.filters__filter, .search-result__sorting, .item-cards-grid')
-          ) {
-            scheduleCatalogSync();
-            return;
+        if (m.removedNodes) {
+          for (const node of m.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (
+              node.matches?.('.krp-price-widget, .krp-sort-pin') ||
+              node.querySelector?.('.krp-price-widget, .krp-sort-pin')
+            ) {
+              scheduleCatalogSync();
+              return;
+            }
+          }
+        }
+        if (m.addedNodes) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (typeof node.className === 'string' && /\bkrp-/.test(node.className)) continue;
+            if (
+              node.matches?.('.filters, .filters__filter, .filters__filter-wrapper, .search-result, .search-result__sorting, .item-cards-grid, .item-card') ||
+              node.querySelector?.('.filters__filter, .search-result__sorting, .item-cards-grid')
+            ) {
+              scheduleCatalogSync();
+              return;
+            }
           }
         }
       }

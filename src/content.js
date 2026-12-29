@@ -3683,7 +3683,7 @@
     if (typeof node.className === 'string' && /\bkrp-/.test(node.className)) return true;
     if (typeof node.closest === 'function') {
       return Boolean(
-        node.closest('.krp-lightbox, .krp-custom-view, .krp-extra-panel, .krp-analytics, .krp-merchant, .krp-gallery, .krp-product-bar, .krp-price-diff')
+        node.closest('.krp-lightbox, .krp-price-modal, .krp-custom-view, .krp-extra-panel, .krp-analytics, .krp-merchant, .krp-gallery, .krp-product-bar, .krp-price-diff')
       );
     }
     return false;
@@ -3696,15 +3696,30 @@
       let relevant = false;
       for (const m of mutations) {
         if (isOwnExtensionNode(m.target)) continue;
-        for (const node of m.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          if (isOwnExtensionNode(node)) continue;
-          if (
-            node.matches?.('.reviews, .reviews__inner, .reviews__panels, .reviews__reviews-wrapper, .reviews__review, .tab-content__el, .sellers-table, table.sellers-table__self, tr, .item__rating, .item__inner-right, .item__price') ||
-            node.querySelector?.('.reviews__review, .reviews__panels, .reviews__reviews-wrapper, table.sellers-table__self, .item__rating')
-          ) {
-            relevant = true;
-            break;
+        if (m.removedNodes) {
+          for (const node of m.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (
+              node.matches?.('.krp-product-bar, .krp-extra-panel, .krp-analytics') ||
+              node.querySelector?.('.krp-product-bar, .krp-extra-panel, .krp-analytics')
+            ) {
+              relevant = true;
+              break;
+            }
+          }
+        }
+        if (relevant) break;
+        if (m.addedNodes) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (isOwnExtensionNode(node)) continue;
+            if (
+              node.matches?.('.reviews, .reviews__inner, .reviews__panels, .reviews__reviews-wrapper, .reviews__review, .tab-content__el, .sellers-table, table.sellers-table__self, tr, .item__rating, .item__description, .item__inner-right, .item__price') ||
+              node.querySelector?.('.reviews__review, .reviews__panels, .reviews__reviews-wrapper, table.sellers-table__self, .item__rating, .item__description')
+            ) {
+              relevant = true;
+              break;
+            }
           }
         }
         if (relevant) break;
