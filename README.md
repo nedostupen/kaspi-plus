@@ -2,7 +2,7 @@
 
 Бесплатное open-source расширение для Google Chrome (и других Chromium-браузеров: Edge, Brave, Opera, Яндекс Браузер), которое возвращает на десктопную версию **Kaspi.kz** фото и продавца в отзывах, добавляет свою вилку цены «От — До», убирает прыжок наверх в фильтрах, запоминает сортировку каталога и включает настраиваемую тёмную тему со своими обоями.
 
-> **[⬇️ Скачать готовый архив kaspi-plus-v2.4.0.zip](https://github.com/nedostupen/kaspi-plus/releases/download/v2.4.0/kaspi-plus-v2.4.0.zip)** • **[Все релизы (v2.4.0)](https://github.com/nedostupen/kaspi-plus/releases)**
+> **[⬇️ Скачать готовый архив kaspi-plus-v2.4.1.zip](https://github.com/nedostupen/kaspi-plus/releases/download/v2.4.1/kaspi-plus-v2.4.1.zip)** • **[Все релизы (v2.4.1)](https://github.com/nedostupen/kaspi-plus/releases)**
 
 <p align="center">
   <img src="preview/01_cover.png" width="420" alt="Kaspi Plus — До и После на десктопе Kaspi.kz">
@@ -92,13 +92,13 @@ API отзывов Kaspi на десктопе уже присылает фот�
 
 ## ⚡ Установка за 30 секунд
 
-1. Скачайте и распакуйте архив **[kaspi-plus-v2.4.0.zip](https://github.com/nedostupen/kaspi-plus/releases/download/v2.4.0/kaspi-plus-v2.4.0.zip)**.
+1. Скачайте и распакуйте архив **[kaspi-plus-v2.4.1.zip](https://github.com/nedostupen/kaspi-plus/releases/download/v2.4.1/kaspi-plus-v2.4.1.zip)**.
 2. Откройте в Chrome страницу `chrome://extensions`.
 3. В правом верхнем углу включите **«Режим разработчика»** (Developer mode).
 4. Нажмите **«Загрузить распакованное расширение»** (Load unpacked) и выберите распакованную папку.
 5. Откройте (или обновите `F5`) любую страницу на `kaspi.kz`. Закрепите иконку расширения 📌 на панели Chrome, чтобы удобно настраивать тему и функции.
 
-**Как обновиться с прошлой версии:** распакуйте новый архив `kaspi-plus-v2.4.0.zip` с заменой файлов в ту же папку и нажмите кнопку обновления **↻** на карточке расширения в `chrome://extensions` (версия обновится до `2.4.0`).
+**Как обновиться с прошлой версии:** распакуйте новый архив `kaspi-plus-v2.4.1.zip` с заменой файлов в ту же папку и нажмите кнопку обновления **↻** на карточке расширения в `chrome://extensions` (версия обновится до `2.4.1`).
 
 ---
 

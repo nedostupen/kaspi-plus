@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "111",
   "name": "Kaspi Plus — Фото отзывов, Тёмная тема и Инструменты",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "author": "nedostupen (@the_nedostup)",
   "homepage_url": "https://github.com/nedostupen/kaspi-plus",
   "description": "Фото и магазин в отзывах, локальный график цен 30/90д и PNG-карточка, своя вилка цены «от — до», фильтры без прыжка наверх, сортировка и кастомная тёмная тема для Kaspi.kz.",
@@ -42,7 +42,9 @@
     {
       "matches": [
         "https://kaspi.kz/shop/p/*",
-        "https://*.kaspi.kz/shop/p/*"
+        "https://*.kaspi.kz/shop/p/*",
+        "https://kaspi.kz/shop/*/p/*",
+        "https://*.kaspi.kz/shop/*/p/*"
       ],
       "js": [
         "src/interceptor.js"
@@ -53,7 +55,9 @@
     {
       "matches": [
         "https://kaspi.kz/shop/p/*",
-        "https://*.kaspi.kz/shop/p/*"
+        "https://*.kaspi.kz/shop/p/*",
+        "https://kaspi.kz/shop/*/p/*",
+        "https://*.kaspi.kz/shop/*/p/*"
       ],
       "js": [
         "src/content.js"
@@ -68,8 +72,20 @@
       "matches": [
         "https://kaspi.kz/shop/c/*",
         "https://*.kaspi.kz/shop/c/*",
+        "https://kaspi.kz/shop/*/c/*",
+        "https://*.kaspi.kz/shop/*/c/*",
         "https://kaspi.kz/shop/search*",
-        "https://*.kaspi.kz/shop/search*"
+        "https://*.kaspi.kz/shop/search*",
+        "https://kaspi.kz/shop/*/search*",
+        "https://*.kaspi.kz/shop/*/search*",
+        "https://kaspi.kz/shop/m/*",
+        "https://*.kaspi.kz/shop/m/*",
+        "https://kaspi.kz/shop/*/m/*",
+        "https://*.kaspi.kz/shop/*/m/*",
+        "https://kaspi.kz/shop/brands/*",
+        "https://*.kaspi.kz/shop/brands/*",
+        "https://kaspi.kz/shop/*/brands/*",
+        "https://*.kaspi.kz/shop/*/brands/*"
       ],
       "js": [
         "src/catalog-main.js"
@@ -81,8 +97,20 @@
       "matches": [
         "https://kaspi.kz/shop/c/*",
         "https://*.kaspi.kz/shop/c/*",
+        "https://kaspi.kz/shop/*/c/*",
+        "https://*.kaspi.kz/shop/*/c/*",
         "https://kaspi.kz/shop/search*",
-        "https://*.kaspi.kz/shop/search*"
+        "https://*.kaspi.kz/shop/search*",
+        "https://kaspi.kz/shop/*/search*",
+        "https://*.kaspi.kz/shop/*/search*",
+        "https://kaspi.kz/shop/m/*",
+        "https://*.kaspi.kz/shop/m/*",
+        "https://kaspi.kz/shop/*/m/*",
+        "https://*.kaspi.kz/shop/*/m/*",
+        "https://kaspi.kz/shop/brands/*",
+        "https://*.kaspi.kz/shop/brands/*",
+        "https://kaspi.kz/shop/*/brands/*",
+        "https://*.kaspi.kz/shop/*/brands/*"
       ],
       "js": [
         "src/catalog.js"
